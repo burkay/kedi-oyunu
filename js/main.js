@@ -193,7 +193,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
 
   // ---------- Oyun döngüsü ----------
-  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0;
+  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0, warm = 0;
   const nearBasak = r => Math.hypot(cat.pos.x - basak.center.x, cat.pos.z - basak.center.z) < r + 0.35 && cat.pos.y > -0.01 && cat.pos.y < 0.8
     && Math.abs(cat.pos.z - basak.center.z) < r;
   engine.runRenderLoop(() => {
@@ -230,7 +230,7 @@
     if (mirrorT > 1) completeTask('mirror', 'Aynadaki bu güzel kedi de kim? 🪞');
     updateMirror();
     // Başak'ın kucağı: bacaklarının üstünde ~1 sn durunca
-    const L = basak.lap, onLap = cat.grounded && !cat.jump && Math.abs(cat.pos.y - L.y) < 0.05 && cat.pos.x > L.x0 && cat.pos.x < L.x1 && cat.pos.z > L.z0 && cat.pos.z < L.z1;
+    const L = basak.lap, onLap = cat.grounded && !cat.jump && cat.pos.y > L.y0 && cat.pos.y < L.y1 && cat.pos.x > L.x0 && cat.pos.x < L.x1 && cat.pos.z > L.z0 && cat.pos.z < L.z1;
     lapT = onLap ? lapT + dt : 0;
     if (lapT > 1 && completeTask('lap', "Mırr… Başak'ın kucağı evin en sıcak yeri 💕")) { basak.pet(3); KG.Audio.purr(3); }
     if (onLap && lapT > 1) basak.pet(0.2);
@@ -271,7 +271,7 @@
     fpsT -= dt;
     if (fpsT <= 0) { fpsT = 0.5; { const f = engine.getFps(); $('fps').textContent = (isFinite(f) ? f.toFixed(0) : '–') + ' fps'; } }
     // Dinamik çözünürlük: 2 sn ortalama < 27 fps ise çözünürlüğü düşür, > 52 ise geri yükselt
-    if (started) {
+    if (started && (warm += dt) > 4) { // ilk saniyelerdeki derleme takılması çözünürlüğü düşürmesin
       resT += dt; resN++;
       if (resT >= 2) {
         const avg = resN / resT; resT = 0; resN = 0;

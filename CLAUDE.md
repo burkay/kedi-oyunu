@@ -28,10 +28,15 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
     arka duvarda giriş kapısı (x -3.85..-2.95), aynalı dolap (x -2.8..-1.3), koridor ağzı (x -0.9..0, z -3.5..-5, sonu kapalı kapı: ileride yatak odaları).
   - `pushable(ad, tür, x, y0, z, { r, h, clink, task, msg }, build)`: `task` görev listesindeki yazı (varsayılan "Yere düşür: ad"), `msg` tamamlanınca çıkan mesaj. Yerdeki eşyalar (y0 = 0) "Devir: …".
   - Ayna (`apt.mirror`): yüksek kalitede `MirrorTexture` (main.js `setupMirror`), yalnızca kedi 4.5 m yakındayken güncellenir.
-- `js/cat.js`: `KG.createCat`: basit şekillerden Sele ve kodla animasyon (yürüme, koşma, zıplama, oturma, 9 sn sonra somun gibi yatma, pati, su içme, miyavlarken ağız açma, göz kırpma, kulak seğirmesi). Kürk: `KG.draw.furBlack` + fresnel kenar parıltısı; göz: `KG.draw.catEye`.
-- `js/human.js`: `KG.createBasak`: Başak (Sele'nin "annesi", kullanıcının isteğiyle). Kanepenin sol tarafında yarı uzanmış, stilize model.
-  Hareketsiz parçalar malzemeye göre birleştirilir (FPS için); kafa (Sele'ye döner) ve kollar (okşama) ayrı. Kucak (x 0.32..1.12, y 0.6) zıplanabilir.
-  Gerçek bir kişi: fotoğraf gerçekliğine yaklaştırma, karikatürleştirme; değişiklikleri kullanıcıya sor.
+- `js/meshkit.js`: `KG.MeshKit` pürüzsüz mesh kurucu: `loft` (yol boyunca elips kesitler, `sub` ile ara kesit), `blob` (yontulmuş küre; `axis:'z'` kutupları öne/arkaya alır), `sheet`, `cap`; kemik ağırlıkları; `KG.ik2` iki kemikli IK. Yüz yönünü kendisi düzeltir, dikişlerde normalleri birleştirir.
+- `js/cat.js`: `KG.createCat(scene)`: Sele. Tek parça kemikli gövde (omurga, boyun, eklemli bacaklar, 8 kemikli kuyruk) + ayrı kafa parçaları (gözler ve göz kapakları, kulaklar, burun, çene, bıyıklar).
+  - Her kemik aynı addaki bir TransformNode'a bağlı (`linkTransformNode`); poz düğümlere yazılır (`catVis.J.<ad>.node`).
+  - Pozlar (ayakta/yürüme/tırıs/dörtnal/oturma/somun/hava/pati/su içme) parametre karışımı; patiler `KG.ik2` ile hedefe basar. Otururken omurga kısalır, ön bacaklar %12 uzar (sırt dikleşsin diye).
+  - Kürk: `furCoat`/`furHead` + tel normal haritası + fresnel kenar parıltısı + yalnızca Sele'yi aydınlatan `seleSheen` ışığı (malzemelerde `maxSimultaneousLights = 5`).
+- `js/human.js`: `KG.createBasak`: Başak (Sele'nin "annesi", kullanıcının isteğiyle). Kanepenin solunda yastığa yaslanmış, meshkit ile pürüzsüz model.
+  - Gövde tek loft; atlet ve şort `basakTorso` dokusuyla boyanır (u = 0.5 ön orta, v omurga boyunca). Yüz `basakFace` dokusu (kaş, dudak, allık, çil), gözler kapaklı, saç yontulmuş küre, gözlük tüp.
+  - Hareketsiz parçalar malzemeye göre birleştirilir (FPS); kafa (Sele'ye döner, göz kırpar) ve ön kollar (sevme, kadeh) ayrı düğümlerde. Kucak: x 0.36..1.24, y 0.55..0.72.
+  - Gerçek bir kişi: fotoğraf gerçekliğine yaklaştırma, karikatürleştirme; görünüş değişikliklerini kullanıcıya sor.
 - `js/controls.js`: klavye/fare + yüzen joystick ve butonlar.
 - `js/camera.js`: takip kamerası; `metadata.camBlock` olan parçalara çarpınca yaklaşır.
 - `js/main.js`: motor, ışıklar, gölgeler, kalite, oyun döngüsü, görevler.
@@ -46,7 +51,9 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Akıllı zıplama yalnızca en az 0.16 m genişliğindeki ve üstünde 0.3 m boşluk olan yüzeylere hedef verir.
 - Pati (`KG.catSwat`): itme yolu duvar/eşya ile kapalıysa yakın açıları dener; hepsi kapalıysa eşyayı kediye doğru çeker (`pullT` süresince `catPush` onu geri itmez). Eşyalar dar boşluklara (ör. kahve makinesi ile duvar arası) sıkışıp görevi kilitlemesin diye.
 - Eşyalar duvar çizgisini tek karede geçemez (`updatePushables` içinde `lineBlocked` kontrolü). Yeni eşya koyarken duvara ~5 cm'den yakın koyma.
-- Sele'nin kürkü tam siyah değil (#1f1b1c), hafif parlak ve kenarlarda fresnel parıltılı: tam siyah koyu zeminde düz siluete döner.
+- Sele'nin kürkü tam siyah değil (#1a1615 + teller), hafif parlak ve kenarlarda fresnel parıltılı: tam siyah koyu zeminde düz siluete döner.
+- Karakterleri ayrı kürelerden kurma ("balon hayvan" görünümü, kullanıcı beğenmedi); meshkit ile tek parça kur.
+- Tarayıcı paneli gizliyken kare hızı 3-4 fps ölçülür (arka plan kısıtlaması); bu oyunun hızı değildir.
 - Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
 
 ## Mobil kuralları

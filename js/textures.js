@@ -354,4 +354,120 @@
     g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.15)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   };
+
+  // ---------- Başak dokuları ----------
+  const SKIN = '#f6d9c8';
+  function skinBase(ctx, w, h, seed) {
+    const R = KG.rng(seed);
+    ctx.fillStyle = SKIN; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < w * h / 60; i++) {
+      ctx.fillStyle = R() < 0.5 ? 'rgba(200,140,120,0.05)' : 'rgba(255,235,220,0.06)';
+      ctx.fillRect(R() * w, R() * h, 2, 2);
+    }
+    return R;
+  }
+  // Gövde: u = 0.5 ön orta, v: 0 kalça altı .. 1 boyun üstü (s = -0.07 .. 0.62 omurga boyunca).
+  // Şeftali rengi askılı atlet (oval yaka), siyah şort.
+  D.basakTorso = function (ctx, w, h) {
+    const R = skinBase(ctx, w, h, 41), S0 = -0.07, S1 = 0.62, Y = s => (1 - (s - S0) / (S1 - S0)) * h;
+    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // köprücük kemiği ve göğüs arası gölgeleri
+    for (const sg of [-1, 1]) {
+      const g = ctx.createLinearGradient(0, Y(0.47), 0, Y(0.44));
+      g.addColorStop(0, 'rgba(170,110,90,0)'); g.addColorStop(0.5, 'rgba(170,110,90,0.22)'); g.addColorStop(1, 'rgba(170,110,90,0)');
+      ctx.fillStyle = g; ctx.fillRect((0.5 + sg * 0.015) * w + (sg < 0 ? -0.1 * w : 0), Y(0.47), 0.1 * w, Y(0.44) - Y(0.47));
+    }
+    const cg = ctx.createRadialGradient(0.5 * w, Y(0.37), 0, 0.5 * w, Y(0.37), 0.035 * w);
+    cg.addColorStop(0, 'rgba(160,100,85,0.35)'); cg.addColorStop(1, 'rgba(160,100,85,0)');
+    ctx.fillStyle = cg; ctx.fillRect(0.4 * w, Y(0.45), 0.2 * w, Y(0.3) - Y(0.45));
+    // atlet: üst kenarı ön ortaya uzaklığa göre değişir (yaka, askı, kol oyuğu)
+    for (let x = 0; x < w; x++) {
+      const u = x / w, du = Math.abs(u - 0.5), back = du > 0.25, d = back ? 0.5 - du : du;
+      let top = (back ? 0.415 : 0.362 + 0.04 * Math.pow(Math.min(1, d / 0.07), 2));
+      top = top + (0.475 - top) * sm(0.068, 0.082, d);
+      top = top + (0.325 - top) * sm(0.112, 0.135, d);
+      const y0 = Y(top), y1 = Y(0.085), k = R();
+      const sh = 1 - 0.1 * sm(0.1, 0.24, d) - (back ? 0.06 : 0);
+      ctx.fillStyle = `rgb(${244 * sh | 0},${166 * sh + k * 4 | 0},${140 * sh + k * 4 | 0})`;
+      ctx.fillRect(x, y0, 1, y1 - y0);
+      ctx.fillStyle = 'rgba(255,225,205,0.5)'; ctx.fillRect(x, y0, 1, 2);
+    }
+    // göğüs altı gölgesi (form versin)
+    const bg = ctx.createLinearGradient(0, Y(0.33), 0, Y(0.27));
+    bg.addColorStop(0, 'rgba(150,80,60,0)'); bg.addColorStop(0.45, 'rgba(150,80,60,0.28)'); bg.addColorStop(1, 'rgba(150,80,60,0)');
+    ctx.fillStyle = bg; ctx.fillRect(0.3 * w, Y(0.33), 0.4 * w, Y(0.27) - Y(0.33));
+    // şort ve bel lastiği
+    ctx.fillStyle = '#232327'; ctx.fillRect(0, Y(0.1), w, h - Y(0.1));
+    ctx.fillStyle = '#34343a'; ctx.fillRect(0, Y(0.1), w, 5);
+  };
+  // Yüz: u = 0.5 ön orta, v = 0.5 ekvator. Kaşlar, dudaklar, allık, çiller.
+  D.basakFace = function (ctx, w, h) {
+    const R = skinBase(ctx, w, h, 42);
+    const X = lon => (0.5 + lon / (2 * Math.PI)) * w, Y = lat => (0.5 - lat / Math.PI) * h;
+    const soft = (lon, lat, rx, ry, rgb, al) => {
+      ctx.save(); ctx.translate(X(lon), Y(lat)); ctx.scale(rx, ry);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},${al})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+    };
+    for (const s of [-1, 1]) {
+      soft(s * 0.52, -0.2, 46, 34, '228,128,118', 0.3);      // allık
+      soft(s * 0.36, 0.06, 34, 18, '150,100,90', 0.22);      // göz çevresi gölgesi
+      soft(s * 0.085, -0.255, 7, 5, '90,45,40', 0.6);        // burun delikleri
+      // kaş: içte kalın, dışa doğru incelen yay
+      ctx.strokeStyle = 'rgba(52,36,28,0.9)'; ctx.lineCap = 'round';
+      for (let k = 0; k < 14; k++) {
+        const t0 = k / 14, t1 = (k + 1) / 14, lon = t => s * (0.15 + 0.4 * t), lat = t => 0.265 + 0.07 * Math.sin(t * 2.3) - 0.035 * t;
+        ctx.lineWidth = 9 - 6 * t0;
+        ctx.beginPath(); ctx.moveTo(X(lon(t0)), Y(lat(t0))); ctx.lineTo(X(lon(t1)), Y(lat(t1))); ctx.stroke();
+      }
+    }
+    soft(0, -0.31, 26, 9, '150,95,85', 0.25);                 // burun altı gölgesi
+    for (let i = 0; i < 90; i++) {                             // çiller
+      const lon = (R() - 0.5) * 1.1, lat = -0.3 + R() * 0.4;
+      ctx.fillStyle = `rgba(170,105,75,${0.12 + R() * 0.2})`; ctx.beginPath(); ctx.arc(X(lon), Y(lat), 0.8 + R() * 1.2, 0, 7); ctx.fill();
+    }
+    // dudaklar: üstte yay, altta dolgun; köşeler hafif yukarıda
+    const mx = X(0), my = Y(-0.455), mw = 33;
+    ctx.fillStyle = '#c87878';
+    ctx.beginPath(); ctx.moveTo(mx - mw, my - 2);
+    ctx.quadraticCurveTo(mx - mw * 0.45, my - 11, mx - 5, my - 8); ctx.quadraticCurveTo(mx, my - 5, mx + 5, my - 8);
+    ctx.quadraticCurveTo(mx + mw * 0.45, my - 11, mx + mw, my - 2); ctx.quadraticCurveTo(mx, my + 3, mx - mw, my - 2); ctx.fill();
+    ctx.fillStyle = '#d68a8a';
+    ctx.beginPath(); ctx.moveTo(mx - mw, my - 2); ctx.quadraticCurveTo(mx, my + 3, mx + mw, my - 2); ctx.quadraticCurveTo(mx, my + 19, mx - mw, my - 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,55,60,0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(mx - mw - 2, my - 3); ctx.quadraticCurveTo(mx, my + 3, mx + mw + 2, my - 3); ctx.stroke();
+    soft(0, -0.5, 14, 4, '255,235,230', 0.35);                // alt dudak parlaması
+  };
+  // Göz: beyaz + koyu kahve iris (doku yarıçapının yarısı) + göz bebeği + ışık noktası
+  D.humanEye = function (ctx, w, h) {
+    const cx = w / 2, cy = h / 2, r = w / 2;
+    const g0 = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r);
+    g0.addColorStop(0, '#f4f0ea'); g0.addColorStop(1, '#d9c2ba');
+    ctx.fillStyle = g0; ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.5);
+    g.addColorStop(0, '#7a4e2c'); g.addColorStop(0.6, '#5a371f'); g.addColorStop(0.92, '#2c1a10'); g.addColorStop(1, '#1a0f09');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#050303'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.2, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(cx - r * 0.16, cy - r * 0.18, r * 0.075, 0, 7); ctx.fill();
+  };
+  // Saç: koyu kahve, tepeden aşağı akan teller
+  D.hairDark = function (ctx, w, h) {
+    const R = KG.rng(44);
+    ctx.fillStyle = '#261a15'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < w * h / 10; i++) {
+      const x = R() * w, y = R() * h, len = 10 + R() * 40, k = R();
+      ctx.strokeStyle = k < 0.5 ? 'rgba(0,0,0,0.3)' : k < 0.9 ? 'rgba(96,66,48,0.22)' : 'rgba(150,108,80,0.2)';
+      ctx.lineWidth = 0.8 + R();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 5, y + len); ctx.stroke();
+    }
+  };
+  // Yastık: gri-beyaz dokuma
+  D.weave = function (ctx, w, h) {
+    const R = KG.rng(45);
+    ctx.fillStyle = '#d6d3cc'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+      const k = R(); ctx.fillStyle = k < 0.45 ? '#b9b7b2' : k < 0.8 ? '#e6e3dc' : '#8f8e8b';
+      ctx.fillRect(x + ((y / 4) % 2) * 2, y, 3, 2);
+    }
+  };
 })();
