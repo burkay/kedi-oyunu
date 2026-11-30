@@ -91,6 +91,16 @@
       }
       return true;
     }
+    // (x,z) çevresinde r'den yakın duvar var mı?
+    nearWall(x, z, r) {
+      for (const s of this.segs) {
+        const ex = s.bx - s.ax, ez = s.bz - s.az, l2 = ex * ex + ez * ez || 1;
+        const t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / l2, 0, 1);
+        const qx = s.ax + ex * t - x, qz = s.az + ez * t - z;
+        if (qx * qx + qz * qz < r * r) return true;
+      }
+      return false;
+    }
     lineBlocked(ax, az, bx, bz) {
       for (const s of this.segs) if (segInter(ax, az, bx, bz, s.ax, s.az, s.bx, s.bz)) return true;
       return false;
@@ -246,11 +256,15 @@
   // ---------- Devrilebilen eşyalar ----------
   KG.updatePushables = function (world, list, dt, onLand) {
     for (const p of list) {
+      if (p.pullT > 0) p.pullT -= dt;
       if (p.sleep) continue;
       const n = p.node.position, bottom = n.y - p.half;
       p.vy -= 20 * dt;
       const q = { x: n.x + p.vx * dt, z: n.z + p.vz * dt };
+      // Hızlı eşya ince duvarı tek karede geçmesin (önceden duvarın arkasına, daire dışına düşebiliyordu)
+      if (world.lineBlocked(n.x, n.z, q.x, q.z)) { q.x = n.x; q.z = n.z; p.vx *= -0.2; p.vz *= -0.2; }
       world.pushOut(q, p.r, bottom, p.half * 2, 0.02);
+      if (world.lineBlocked(n.x, n.z, q.x, q.z)) { q.x = n.x; q.z = n.z; }
       let ny = bottom + p.vy * dt;
       const g = world.groundAt(q.x, q.z, p.r * 0.4, bottom, 0.02);
       if (ny <= g) {
@@ -283,6 +297,7 @@
       if (d < min && d > 1e-4) {
         const nx = dx / d, nz = dz / d;
         n.x = cat.pos.x + nx * min; n.z = cat.pos.z + nz * min;
+        if (p.pullT > 0) { p.vx = p.vz = 0; continue; } // patiyle çekilen eşyayı geri itme, önünde dursun
         const sp = Math.max(0.5, cat.vx * nx + cat.vz * nz);
         p.vx = nx * sp * 1.1; p.vz = nz * sp * 1.1; p.sleep = false;
       }
@@ -290,7 +305,7 @@
   };
 
   // Pati: önündeki en yakın eşyaya vur
-  KG.catSwat = function (cat, list) {
+  KG.catSwat = function (cat, list, world) {
     const fx = Math.sin(cat.yaw), fz = Math.cos(cat.yaw);
     let best = null, bd = 1e9;
     for (const p of list) {
@@ -303,11 +318,39 @@
     }
     if (!best) return null;
     const n = best.node.position;
-    let dx = n.x - cat.pos.x, dz = n.z - cat.pos.z; const d = Math.hypot(dx, dz) || 1;
+    const d = Math.hypot(n.x - cat.pos.x, n.z - cat.pos.z) || 1;
+    const ox = (n.x - cat.pos.x) / d, oz = (n.z - cat.pos.z) / d; // kediden eşyaya
     // Eşya çoğunlukla kedinin baktığı yöne gider: oyuncu nişan alabilsin
-    dx = dx / d * 0.3 + fx * 0.7; dz = dz / d * 0.3 + fz * 0.7;
-    const L = Math.hypot(dx, dz) || 1;
-    best.vx = dx / L * 3.0; best.vz = dz / L * 3.0; best.vy = 1.2;
+    let ax = ox * 0.3 + fx * 0.7, az = oz * 0.3 + fz * 0.7; const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
+    // O yön duvar/eşyaya çarpıyorsa yakın açıları dene. Hepsi kapalıysa (ör. kahve makinesinin
+    // arkasına sıkışmış) kedi eşyayı patisiyle kendine doğru çeker; yoksa eşya oyunda kilitlenir.
+    const bottom = n.y - best.half, h = best.half * 2;
+    const pathFree = (dx, dz) => {
+      for (let k = 1; k <= 4; k++) {
+        const x = n.x + dx * 0.08 * k, z = n.z + dz * 0.08 * k;
+        if (world.lineBlocked(n.x, n.z, x, z)) return false;
+        // biraz küçük yarıçap: dibe dayanmış eşya, dokunduğu yüzeyi "engel" saymasın
+        if (!world.clearAt(x, z, best.r * 0.7, bottom, h) || world.nearWall(x, z, best.r * 0.7)) return false;
+      }
+      return true;
+    };
+    const rot = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
+    let dir = null, pull = false;
+    for (const a of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) {
+      const [dx, dz] = rot(ax, az, a);
+      if (pathFree(dx, dz)) { dir = [dx, dz]; break; }
+    }
+    if (!dir) { // kendine çek: kediye doğru ya da yana kayarak açığa çıkar
+      pull = true;
+      for (const a of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0]) {
+        const [dx, dz] = rot(-ox, -oz, a);
+        if (pathFree(dx, dz)) { dir = [dx, dz]; break; }
+      }
+      if (!dir) dir = [-ox, -oz];
+    }
+    const sp = pull ? 1.3 : 3.0;
+    best.vx = dir[0] * sp; best.vz = dir[1] * sp; best.vy = pull ? 0.4 : 1.2; best.pulled = pull;
+    best.pullT = pull ? 0.8 : 0;
     best.spin = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 5);
     best.sleep = false; best.knocked = true;
     if (best.grounded) { best.fallTop = n.y - best.half; best.grounded = false; }

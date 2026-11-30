@@ -173,7 +173,7 @@
       else if (e === 'jump') KG.Audio.swish();
       else if (e === 'land') KG.Audio.pat();
       else if (e === 'swat') {
-        const hit = KG.catSwat(cat, apt.pushables);
+        const hit = KG.catSwat(cat, apt.pushables, world);
         if (hit) KG.Audio.swish();
         else if (cat.pos.y < 0.05 && Math.hypot(cat.pos.x - apt.fountain.x, cat.pos.z - apt.fountain.z) < 0.45) {
           cat.startDrink(); KG.Audio.lap(); if (!completeTask('drink', 'Lık lık… su içtin 💧')) toast('Lık lık… su içtin 💧', 2);

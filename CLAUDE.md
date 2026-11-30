@@ -37,6 +37,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - `cam:true` kamerayı durdurur (duvarlar ve büyük mobilyalar).
 - Kedi ölçüleri: yarıçap 0.15, boy 0.3, adım 0.12. Kedinin altından geçebileceği şeyler en az 0.3 yüksekte olmalı.
 - Akıllı zıplama yalnızca en az 0.16 m genişliğindeki ve üstünde 0.3 m boşluk olan yüzeylere hedef verir.
+- Pati (`KG.catSwat`): itme yolu duvar/eşya ile kapalıysa yakın açıları dener; hepsi kapalıysa eşyayı kediye doğru çeker (`pullT` süresince `catPush` onu geri itmez). Eşyalar dar boşluklara (ör. kahve makinesi ile duvar arası) sıkışıp görevi kilitlemesin diye.
+- Eşyalar duvar çizgisini tek karede geçemez (`updatePushables` içinde `lineBlocked` kontrolü). Yeni eşya koyarken duvara ~5 cm'den yakın koyma.
 - Sele'nin kürkü tam siyah değil (#1f1b1c) ve hafif parlak (specular 0.16): tam siyah koyu zeminde düz siluete döner.
 - Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
 
