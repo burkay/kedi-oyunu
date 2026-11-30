@@ -88,7 +88,7 @@
     let parent = pivot;
     for (let i = 0; i < 10; i++) {
       const nd = new BABYLON.TransformNode('tail' + i, scene);
-      nd.parent = parent; nd.position.copyFrom(i === 0 ? P(0, 0.235, -0.3) : V(0, 0, -0.036));
+      nd.parent = parent; nd.position.copyFrom(i === 0 ? P(0, 0.225, -0.2) : V(0, 0, -0.036));
       const d = 0.042 - i * 0.0013;
       const seg = BABYLON.MeshBuilder.CreateCapsule('tailS' + i, { radius: d / 2, height: 0.058, tessellation: 8, subdivisions: 1 }, scene);
       seg.parent = nd; seg.position.z = -0.018; seg.rotation.x = Math.PI / 2;
