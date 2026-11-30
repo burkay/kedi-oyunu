@@ -93,7 +93,7 @@
     // fn(d) -> [x,y,z]: d birim yön (x sağ, y yukarı, z ön). UV: u = boylam, v = enlem (dikiş arkada).
     blob(fn, o) {
       o = o || {};
-      const N = o.seg || 24, M = o.rows || 16, part = this._begin(), rows = [];
+      const N = o.seg || 24, M = o.rows || 16, part = this._begin(), rows = [], U = o.uv || [0, 0, 1, 1];
       for (let r = 0; r <= M; r++) {
         const lat = -Math.PI / 2 + Math.PI * r / M, cl = Math.cos(lat), sl = Math.sin(lat);
         rows.push(this.n);
@@ -102,7 +102,7 @@
           const lon = -Math.PI + 2 * Math.PI * c / N;
           const d = o.axis === 'z' ? new V(cl * Math.sin(lon), cl * Math.cos(lon), sl) : new V(cl * Math.sin(lon), sl, cl * Math.cos(lon));
           const q = fn(d, lon, lat);
-          const id = this.vert(q[0], q[1], q[2], c / N, r / M, d.x, d.y, d.z, o.w);
+          const id = this.vert(q[0], q[1], q[2], U[0] + (U[2] - U[0]) * c / N, U[1] + (U[3] - U[1]) * r / M, d.x, d.y, d.z, o.w);
           if (c === N) this.weld.push([rows[r], id]);
           if ((r === 0 || r === M) && c > 0) this.weld.push([rows[r], id]);
         }
@@ -184,8 +184,28 @@
         const l = Math.hypot(e.x, e.y, e.z) || 1;
         for (const id of e.ids) { nrm[id * 3] = e.x / l; nrm[id * 3 + 1] = e.y / l; nrm[id * 3 + 2] = e.z / l; }
       });
+      this.nrm = nrm;
       const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData();
       vd.positions = this.p; vd.indices = this.i; vd.normals = nrm; vd.uvs = this.uv;
+      if (o.skeleton) { vd.matricesIndices = this.mi; vd.matricesWeights = this.mw; }
+      vd.applyToMesh(m, false);
+      if (o.skeleton) { m.skeleton = o.skeleton; m.numBoneInfluencers = 4; m.alwaysSelectAsActiveMesh = true; }
+      m.isPickable = false;
+      if (o.material) m.material = o.material;
+      return m;
+    }
+
+    // Kürk katmanı ("shell"): aynı mesh'in, köşeleri fn(x,y,z,nx,ny,nz) -> [dx,dy,dz] kadar kaydırılmış kopyası.
+    // build()'den sonra çağrılır. Üst üste birkaç katman + alfa testli tel dokusu = tüylü yüzey.
+    shell(name, scene, fn, o) {
+      o = o || {};
+      const p = this.p.slice(), n = this.nrm;
+      for (let i = 0; i < this.n; i++) {
+        const d = fn(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
+        p[i * 3] += d[0]; p[i * 3 + 1] += d[1]; p[i * 3 + 2] += d[2];
+      }
+      const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData();
+      vd.positions = p; vd.indices = this.i; vd.normals = n; vd.uvs = this.uv;
       if (o.skeleton) { vd.matricesIndices = this.mi; vd.matricesWeights = this.mw; }
       vd.applyToMesh(m, false);
       if (o.skeleton) { m.skeleton = o.skeleton; m.numBoneInfluencers = 4; m.alwaysSelectAsActiveMesh = true; }

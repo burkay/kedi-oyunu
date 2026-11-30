@@ -73,8 +73,24 @@
       ctx.lineWidth = 0.7 + R() * 0.6;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 2, y + len); ctx.stroke();
     }
+    for (let i = 0; i < w * h / 9000; i++) {
+      const x = R() * w, y = R() * h;
+      ctx.strokeStyle = `rgba(215,210,200,${0.3 + R() * 0.35})`; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 4, y + 12 + R() * 22); ctx.stroke();
+    }
     return R;
   }
+  // Kürk katmanları için alfa: her tel rastgele yükseklikte (alfa = telin boyu). Katman yükseldikçe
+  // daha az tel kalır. Yalnızca katman dokusunda kullanılır (alfa 0 pikselin rengi kaybolur).
+  D.furAlpha = function (ctx, w, h, seed) {
+    const R = KG.rng(seed), img = ctx.getImageData(0, 0, w, h), d = img.data, a = new Uint8Array(w * h);
+    for (let i = 0; i < w * h * 0.5; i++) {
+      const x = R() * w | 0, y = R() * h | 0, v = 70 + R() * 185 | 0, len = 1 + (R() * 3 | 0);
+      for (let k = 0; k < len; k++) { const j = ((y + k) % h) * w + x; if (a[j] < v) a[j] = v; }
+    }
+    for (let i = 0; i < w * h; i++) d[i * 4 + 3] = a[i];
+    ctx.putImageData(img, 0, 0);
+  };
   // Gövde: göğüste küçük beyaz tutam (u = 0.5 karın/göğüs çizgisi, v ≈ 0.82 boyun altı)
   D.furCoat = function (ctx, w, h) {
     const R = coatBase(ctx, w, h, 31), cx = 0.5 * w, cy = (1 - 0.82) * h;
@@ -105,15 +121,15 @@
     const cx = w / 2, cy = h / 2, r = w / 2, R = KG.rng(12);
     ctx.fillStyle = '#070505'; ctx.fillRect(0, 0, w, h);
     const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 0.9);
-    g.addColorStop(0, '#f6e06a'); g.addColorStop(0.4, '#f4d046'); g.addColorStop(0.66, '#ecb82e'); g.addColorStop(0.82, '#c98a1a'); g.addColorStop(0.9, '#4a2c08'); g.addColorStop(1, '#070505');
+    g.addColorStop(0, '#e9dc6c'); g.addColorStop(0.3, '#efd24c'); g.addColorStop(0.62, '#e6b632'); g.addColorStop(0.82, '#c0851c'); g.addColorStop(0.9, '#4a2c08'); g.addColorStop(1, '#070505');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2); ctx.fill();
     for (let i = 0; i < 160; i++) {
       const a = R() * Math.PI * 2, r0 = r * (0.2 + R() * 0.2), r1 = r * (0.5 + R() * 0.3);
       ctx.strokeStyle = R() < 0.5 ? 'rgba(130,78,12,0.22)' : 'rgba(255,238,150,0.22)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
     }
-    ctx.fillStyle = '#030202'; ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.2, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(cx - r * 0.2, cy - r * 0.3, r * 0.1, r * 0.075, -0.4, 0, Math.PI * 2); ctx.fill();
+    // Göz bebeği ayrı bir parça (cat.js): ışığa ve heyecana göre daralıp genişler.
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(cx - r * 0.34, cy - r * 0.4, r * 0.085, r * 0.06, -0.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(cx + r * 0.22, cy + r * 0.3, r * 0.05, 0, Math.PI * 2); ctx.fill();
   };
   // Kulak içi: kenarda siyah kürk, ortada pembemsi-kahve deri, iç kenardan çıkan açık renkli kıllar.

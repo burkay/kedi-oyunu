@@ -33,7 +33,7 @@
   fill2.intensity = 0.3; fill2.range = 5; fill2.diffuse = new BABYLON.Color3(0.9, 0.93, 1); fill2.specular = BABYLON.Color3.Black();
 
   // ---------- Kedi: Sele ----------
-  const catVis = KG.createCat(scene);
+  const catVis = KG.createCat(scene, { shells: isTouch ? 6 : 10 }); // kürk katmanı: telefonda daha az
   const cat = new KG.CatController(world, 0.45, -1.3);
   cat.yaw = 0.25;
 
@@ -61,6 +61,7 @@
   sg.bias = 0.0015; sg.normalBias = 0.015; sg.setDarkness(0.25);
   apt.statics.forEach(s => { s.mesh.receiveShadows = true; if (s.cast) sg.addShadowCaster(s.mesh, false); });
   catVis.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
+  catVis.shells.forEach(m => { m.receiveShadows = true; }); // tüy katmanları gölge düşürmez, yalnızca alır
   // Başak: kanepede (human.js)
   const basak = KG.createBasak(scene, world);
   basak.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
@@ -99,6 +100,7 @@
   function applyQuality() {
     resMax = Math.min(dpr, high ? 2 : 1.5); res = resMax; applyRes();
     sun.shadowEnabled = high;
+    catVis.setFur(high); // tüy katmanları yalnızca yüksek kalitede
     setupMirror();
     if (high && !pipeline) {
       pipeline = new BABYLON.DefaultRenderingPipeline('pp', true, scene, [rig.cam]);
@@ -240,7 +242,16 @@
 
     catVis.root.position.copyFrom(cat.pos);
     catVis.root.rotation.y = cat.yaw;
+    // Sele'nin bakacağı şey: yakındaki düşürülmemiş eşya, yoksa yakınsa Başak
+    let look = null, lookD = 1.3;
+    for (const p of apt.pushables) {
+      if (p.counted) continue;
+      const n = p.node.position, d = Math.hypot(n.x - cat.pos.x, n.z - cat.pos.z);
+      if (d < lookD && Math.abs(n.y - cat.pos.y) < 1) { lookD = d; look = n; }
+    }
+    if (!look && Math.hypot(basak.head.x - cat.pos.x, basak.head.z - cat.pos.z) < 2.2) look = basak.head;
     catVis.update(dt, {
+      look,
       speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
       swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
     });
@@ -263,7 +274,7 @@
     rig.update(dt, cat, input);
     // Kamera kediye çok yaklaşınca kedi yarı saydam olsun, önü görünsün
     const vis = KG.clamp((rig.cur - 0.22) / 0.2, 0.3, 1);
-    if (vis !== catVis.vis) { catVis.vis = vis; catVis.meshes.forEach(m => { m.visibility = vis; }); }
+    if (vis !== catVis.vis) { catVis.vis = vis; catVis.setVisibility(vis); }
     input.consume();
     scene.render();
 

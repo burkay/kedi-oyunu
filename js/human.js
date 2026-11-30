@@ -271,6 +271,6 @@
       lEl.rotation.z = pw2 * 0.22; lEl.rotation.y = pw2 * Math.sin(t * 7) * 0.2;
       rEl.rotation.z = Math.sin(t * 0.5) * 0.025;
     }
-    return { meshes, update, lap, center: V(0.5, 0.6, 1.42), pet(sec) { petT = Math.max(petT, sec || 2.2); } };
+    return { meshes, update, lap, head: headC, center: V(0.5, 0.6, 1.42), pet(sec) { petT = Math.max(petT, sec || 2.2); } };
   };
 })();

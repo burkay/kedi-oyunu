@@ -10,8 +10,10 @@
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const rot = (dy, dz, A) => [dy * Math.cos(A) - dz * Math.sin(A), dy * Math.sin(A) + dz * Math.cos(A)];
 
-  KG.createCat = function (scene) {
-    const D = KG.draw;
+  // opts.shells: kürk katmanı sayısı (0 = yok). Katmanlar tüylü yüzeyi ve yumuşak dış hattı verir.
+  KG.createCat = function (scene, opts) {
+    opts = opts || {};
+    const D = KG.draw, NSH = opts.shells || 0;
     // ---------- Malzemeler ----------
     const strandN = KG.normalTex(scene, 't_seleStrandN', 256, 256, D.furStrands, 1.6);
     strandN.uScale = 3; strandN.vScale = 2; strandN.level = 0.5;
@@ -41,7 +43,25 @@
     }
     const fur = furMat('seleFur', KG.canvasTex(scene, 't_seleCoat', 512, 512, D.furCoat));
     const furHead = furMat('seleFurHead', KG.canvasTex(scene, 't_seleHead', 512, 512, D.furHead));
+    // Kürk katmanı malzemeleri: aynı kürk + tel alfa dokusu; katman yükseldikçe daha az tel kalır (alphaCutOff),
+    // dipler koyu, uçlar açık. Alfa testli (karıştırma yok): sıralama derdi olmaz, telefonda da ucuz.
+    const shells = [];
+    function shellMats(base, draw, name, seed) {
+      const tex = KG.canvasTex(scene, 't_' + name + 'Shell', 512, 512, (c, w, h) => { draw(c, w, h); D.furAlpha(c, w, h, seed); }, { alpha: true });
+      const list = [];
+      for (let k = 1; k <= NSH; k++) {
+        const f = k / NSH, m = base.clone(name + 'Shell' + k), c = 0.62 + 0.5 * f;
+        m.diffuseTexture = tex; m.bumpTexture = null;
+        m.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; m.alphaCutOff = 0.2 + 0.72 * f;
+        m.diffuseColor = new BABYLON.Color3(c, c, c);
+        m.specularColor = new BABYLON.Color3(0.16, 0.155, 0.18);
+        list.push(m);
+      }
+      return list;
+    }
     const lidM = mat('seleLid', '#0b0909', { spec: 0.12 });
+    const pupilM = mat('selePupil', '#030202', { spec: 0.9, power: 200 });
+    const lipM = mat('seleLip', '#060404', { spec: 0.1 });
     const noseM = mat('seleNose', '#1c1718', { spec: 0.5, power: 50 });
     const mouthM = mat('seleMouth', '#a55b66', { spec: 0.3 });
     const eyeM = mat('seleEye', '#ffffff', { tex: KG.canvasTex(scene, 't_seleEye', 128, 128, D.seleEye), spec: 0.9, power: 220, emissive: '#3c2e10' });
@@ -144,8 +164,34 @@
         { p: [hx, 0.011, -0.117], rx: 0.012, ry: 0.008, w: w1('toes' + n) },
       ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.18 : 1.2), ry: r.ry * (i < 5 ? 1.12 : 1.18) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
     }
+    // Parmaklar: her patinin ucunda dört küçük yumru
+    for (const [s, n] of [[-1, 'L'], [1, 'R']]) for (const [cx, cz, bone] of [[0.042 * s, 0.163, 'paw' + n], [0.05 * s, -0.116, 'toes' + n]]) {
+      for (let i = 0; i < 4; i++) {
+        const ox = (i - 1.5) * 0.0115, oz = (i === 0 || i === 3) ? -0.007 : 0;
+        B.blob(d => [cx + ox + d.x * 0.0072, 0.0105 + d.y * 0.0095, cz + oz + d.z * 0.013], { seg: 8, rows: 6, w: w1(bone), uv: [0, 0.05, 1, 0.4] });
+      }
+    }
     const body = B.build('seleBody', scene, { skeleton: skel, material: fur });
     body.parent = root; meshes.push(body);
+    // Kürk katmanları: tüy boyu bölgeye göre değişir (kuyruk ve karın uzun, patilere doğru kısa);
+    // teller geriye ve aşağıya yatık durur.
+    const furLen = (x, y, z, ny, tailP) => {
+      let L = tailP ? 0.012 : y < 0.13 ? lerp(0.0028, 0.0075, KG.clamp((y - 0.02) / 0.11, 0, 1)) : 0.0075;
+      if (ny < -0.4 && y > 0.1 && !tailP) L *= 1.3;
+      if (z > 0.15 && y > 0.2) L *= 1.15;
+      return L;
+    };
+    const bodyShellM = NSH ? shellMats(fur, D.furCoat, 'seleCoat', 51) : [];
+    for (let k = 1; k <= NSH; k++) {
+      const f = k / NSH;
+      const sh = B.shell('seleBodyFur' + k, scene, (x, y, z, nx, ny, nz) => {
+        const tailP = z < -0.2 && y > 0.2 && Math.abs(x) < 0.03, leg = y < 0.13 && !tailP;
+        const L = furLen(x, y, z, ny, tailP) * f, cy = leg ? -0.8 : tailP ? -0.1 : -0.35, cz = leg ? -0.2 : tailP ? -0.8 : -0.65;
+        const dn = cy * ny + cz * nz, g = 0.6 * f;
+        return [nx * L - nx * dn * L * g, ny * L + (cy - ny * dn) * L * g, nz * L + (cz - nz * dn) * L * g];
+      }, { skeleton: skel, material: bodyShellM[k - 1] });
+      sh.parent = root; shells.push(sh);
+    }
 
     // ---------- Kafa ----------
     const headN = new BABYLON.TransformNode('seleHead', scene);
@@ -172,7 +218,10 @@
       const k = new KG.MeshKit(); build(k);
       const m = k.build(name, scene, { material }); m.parent = parent; meshes.push(m); return m;
     };
-    part(k => k.blob(d => surf([d.x, d.y, d.z]), { seg: 30, rows: 18, axis: 'z' }), 'seleSkull', furHead, headN);
+    const kS = new KG.MeshKit();
+    kS.blob(d => surf([d.x, d.y, d.z]), { seg: 34, rows: 20, axis: 'z' });
+    const skull = kS.build('seleSkull', scene, { material: furHead });
+    skull.parent = headN; meshes.push(skull);
     // r: [x, y, z yarıçapları, isteğe bağlı: aşağı doğru daralma]
     const ell = (name, pos, r, material, parent) => part(k => k.blob(d => [pos[0] + d.x * r[0] * (r[3] ? 1 + r[3] * d.y : 1), pos[1] + d.y * r[1], pos[2] + d.z * r[2]], { seg: 12, rows: 8 }), name, material, parent);
     // Burun (koyu deri, aşağı doğru daralan üçgen), alt çene ve dil
@@ -180,22 +229,55 @@
     ell('seleNose', [0, np[1] + 0.001, np[2] - 0.0032], [0.0088, 0.0058, 0.005, 0.45], noseM, headN);
     const jaw = new BABYLON.TransformNode('seleJaw', scene);
     jaw.parent = headN; jaw.position.set(0, -0.026, 0.008);
-    ell('seleJawM', [0, -0.009, 0.03], [0.0205, 0.011, 0.025], fur, jaw);
+    ell('seleJawM', [0, -0.009, 0.03], [0.0205, 0.011, 0.025], furHead, jaw);
     ell('seleTongue', [0, -0.003, 0.03], [0.013, 0.006, 0.02], mouthM, jaw);
+    // Ağız çizgisi: burnun altından inen çizgi ve iki yana kıvrılan üst dudak (kedi yüzünü okunur kılar)
+    const lipP = d => { const q = surf(nrm(d)); return V(q[0] * 1.03, q[1] * 1.03, q[2] * 1.03); };
+    const lipTubes = [BABYLON.MeshBuilder.CreateTube('lip', { path: [lipP([0, -0.27, 0.96]), lipP([0, -0.4, 0.92])], radius: 0.0007, tessellation: 5 }, scene)];
+    for (const s of [-1, 1]) lipTubes.push(BABYLON.MeshBuilder.CreateTube('lip', { path: [lipP([0, -0.4, 0.92]), lipP([0.1 * s, -0.47, 0.88]), lipP([0.22 * s, -0.5, 0.84]), lipP([0.32 * s, -0.47, 0.82])], radius: 0.0007, tessellation: 5 }, scene));
+    const lips = BABYLON.Mesh.MergeMeshes(lipTubes, true, true);
+    lips.material = lipM; lips.parent = headN; lips.isPickable = false; meshes.push(lips);
 
     // Gözler: amber küre kapağı + üst/alt göz kapağı (badem şekli iki kapağın arasında oluşur)
-    const eyes = [];
+    const eyes = [], eyeC = [];
     for (const s of [-1, 1]) {
       const ed = nrm([0.43 * s, 0.1, 0.9]), ef = nrm([0.24 * s, 0.03, 0.96]), sp = surf(ed);
       const e = new BABYLON.TransformNode('seleEyeN', scene);
-      e.parent = headN; e.position.set(sp[0] - ef[0] * 0.0078, sp[1] - ef[1] * 0.0078, sp[2] - ef[2] * 0.0078);
+      e.parent = headN; e.position.set(sp[0] - ef[0] * 0.0072, sp[1] - ef[1] * 0.0072, sp[2] - ef[2] * 0.0072);
       e.rotation.set(-Math.asin(ef[1]), Math.atan2(ef[0], ef[2]), 0.2 * s);
-      part(k => k.cap(0.0135, 1.2, { seg: 22, rows: 6 }), 'seleEyeball', eyeM, e);
+      eyeC.push([e.position.x, e.position.y, e.position.z]);
+      part(k => k.cap(0.0125, 1.2, { seg: 22, rows: 6 }), 'seleEyeball', eyeM, e);
+      // Göz bebeği: ince yarıktan yuvarlağa beş şekil; ışığa ve heyecana göre biri gösterilir
+      const pupils = [0.1, 0.22, 0.4, 0.62, 0.86].map(wf => {
+        const hy = lerp(0.0064, 0.0056, wf), R2 = 0.01256 * 0.01256;
+        const pm = part(k => k.sheet((a, b) => {
+          const ph = a * Math.PI * 2, px = hy * wf * b * Math.cos(ph), py = hy * b * Math.sin(ph);
+          return [px, py, Math.sqrt(R2 - px * px - py * py)];
+        }, 18, 3, [0, 0, 1]), 'selePupil', pupilM, e);
+        pm.setEnabled(false); return pm;
+      });
       const up = new BABYLON.TransformNode('lidU', scene), lo = new BABYLON.TransformNode('lidL', scene);
       up.parent = e; lo.parent = e;
-      part(k => k.cap(0.0148, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidU', lidM, up);
-      part(k => k.cap(0.0148, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidL', lidM, lo);
-      eyes.push({ up, lo });
+      part(k => k.cap(0.0138, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidU', lidM, up);
+      part(k => k.cap(0.0138, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidL', lidM, lo);
+      eyes.push({ up, lo, pupils });
+    }
+    // Kafa kürkü: gözlerin, burnun ve ağzın çevresinde çok kısa, yanaklarda uzun
+    const headShellM = NSH ? shellMats(furHead, D.furHead, 'seleHead', 52) : [];
+    const nosePos = [0, np[1], np[2]];
+    for (let k = 1; k <= NSH; k++) {
+      const f = k / NSH;
+      const sh = kS.shell('seleHeadFur' + k, scene, (x, y, z, nx, ny, nz) => {
+        let L = 0.0055;
+        for (const c of eyeC) L *= lerp(0.08, 1, KG.clamp((Math.hypot(x - c[0], y - c[1], z - c[2]) - 0.016) / 0.02, 0, 1));
+        L *= lerp(0.12, 1, KG.clamp((Math.hypot(x - nosePos[0], y - nosePos[1], z - nosePos[2]) - 0.012) / 0.025, 0, 1));
+        if (z > 0.03 && y < -0.005) L *= 0.45;
+        if (Math.abs(x) > 0.036 && y < 0.005 && z < 0.03) L *= 1.45;
+        L *= f;
+        const cy = -0.1, cz = -0.7, dn = cy * ny + cz * nz, g = 0.5 * f;
+        return [nx * L - nx * dn * L * g, ny * L + (cy - ny * dn) * L * g, nz * L + (cz - nz * dn) * L * g];
+      }, { material: headShellM[k - 1] });
+      sh.parent = headN; shells.push(sh);
     }
     const setLids = open => { // 1 tam açık, 0 kapalı
       const tu = lerp(-0.75, 0.78, open), tl = lerp(-0.1, 0.62, open);
@@ -238,11 +320,12 @@
     const sheen = new BABYLON.HemisphericLight('seleSheen', new BABYLON.Vector3(0.25, 1, 0.45), scene);
     sheen.diffuse = new BABYLON.Color3(0.2, 0.21, 0.25); sheen.groundColor = BABYLON.Color3.Black();
     sheen.specular = new BABYLON.Color3(0.75, 0.78, 0.9); sheen.intensity = 1;
-    sheen.includedOnlyMeshes = meshes.slice();
+    sheen.includedOnlyMeshes = meshes.concat(shells);
 
     // ---------- Canlandırma ----------
     let phase = 0, t = 0, walkW = 0, sit = 0, lie = 0, air = 0, dk = 0, turn = 0, lastYaw = null;
     let blinkT = 2 + Math.random() * 3, blink = 0, lidNow = 1, earT = 3;
+    let lickW = 0, lookW = 0, lookYaw = 0, lookPitch = 0, breathP = 0, pup = 0.25, pupI = -1;
     const legF = n => ({ up: J['up' + n].node, fore: J['fore' + n].node, paw: J['paw' + n].node, jf: J['fore' + n], jp: J['paw' + n] });
     const legH = n => ({ thigh: J['thigh' + n].node, shin: J['shin' + n].node, meta: J['meta' + n].node, toes: J['toes' + n].node });
     const FL = legF('L'), FR = legF('R'), HL = legH('L'), HR = legH('R');
@@ -277,6 +360,20 @@
       const mw = st.meowT > 0 ? Math.sin(Math.PI * Math.min(1, (0.8 - st.meowT) / 0.8)) : 0;
       const sw = st.swatT > 0 ? Math.sin(Math.PI * Math.min(1, (0.35 - st.swatT) / 0.35)) : 0;
       const run = KG.clamp((st.speed - 1.7) / 1.2, 0, 1), trot = KG.clamp((st.speed - 0.5) / 0.7, 0, 1);
+      // Pati yalama: otururken bir süre sonra sağ ön patisini kaldırıp yalar
+      lickW += (((st.idle > 4.5 && st.idle < 8.2) ? 1 : 0) - lickW) * k(4);
+      const lick = lickW * wSit;
+      // Bakış: yakındaki bir şeye (eşya, Başak) kafasını çevirir. st.look dünya koordinatında nokta.
+      let ty = 0, tp = 0;
+      if (st.look && !st.airborne && lick < 0.3) {
+        const cs = Math.cos(root.rotation.y), sn = Math.sin(root.rotation.y);
+        const dx = st.look.x - root.position.x, dz = st.look.z - root.position.z;
+        const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs - 0.22, ly = st.look.y - root.position.y - (0.32 + 0.05 * wSit - 0.13 * wLie);
+        ty = KG.clamp(Math.atan2(lx, Math.max(lz, 0.02)), -1.1, 1.1); tp = KG.clamp(-Math.atan2(ly, Math.hypot(lx, lz)), -0.5, 0.7);
+        if (lz < -0.25) { ty = 0; tp = 0; } // arkasında kalana dönüp bakmaz
+      }
+      lookW += (((ty || tp) ? 1 : 0) - lookW) * k(4);
+      lookYaw += (ty - lookYaw) * k(5); lookPitch += (tp - lookPitch) * k(5);
       if (lastYaw === null) lastYaw = root.rotation.y;
       turn += (KG.clamp(KG.angDiff(root.rotation.y, lastYaw) / Math.max(dt, 1e-3), -6, 6) - turn) * k(6);
       lastYaw = root.rotation.y;
@@ -312,13 +409,19 @@
       J.hips.node.position.set(0, hipY, hipZ);
       J.hips.node.rotation.x = aH; J.sp1.node.rotation.x = a1; J.sp2.node.rotation.x = a2;
       J.sp1.node.rotation.y = -turn * 0.02 * walkW; J.sp2.node.rotation.y = turn * 0.03 * walkW;
+      // Nefes: göğüs kafesi hafifçe genişleyip daralır (hareket edince hızlanır)
+      breathP += dt * (2 + 3 * walkW);
+      J.sp1.node.scaling.x = 1 + 0.02 * Math.sin(breathP);
 
       // Pati hedefleri (kök uzayında y, z): pozların karışımı
       const front = (f, isSwat) => {
         let y = wStand * f[1] * walkW, z = wStand * (0.147 + f[0] * walkW) + wSit * Sz + wLie * (Sz + 0.045);
         y = lerp(y, Sy - 0.105, air); z = lerp(z, Sz + 0.12, air);
-        if (isSwat) { y = lerp(y, 0.12 + 0.05 * sw, sw); z = lerp(z, Sz + 0.13, sw); }
-        return [y, z, wStand * f[2] * walkW * 0.5 + air * 0.35 - (isSwat ? sw * 0.5 : 0)];
+        if (isSwat) {
+          y = lerp(y, Sy - 0.035 + 0.008 * Math.sin(t * 9), lick); z = lerp(z, Sz + 0.075, lick);
+          y = lerp(y, 0.12 + 0.05 * sw, sw); z = lerp(z, Sz + 0.13, sw);
+        }
+        return [y, z, wStand * f[2] * walkW * 0.5 + air * 0.35 - (isSwat ? sw * 0.5 + lick * 0.9 : 0)];
       };
       const hind = f => {
         let y = wStand * f[1] * walkW, z = wStand * (-0.14 + f[0] * walkW) + wSit * (Hz + 0.085) + wLie * (Hz + 0.075);
@@ -333,12 +436,19 @@
       HL.thigh.rotation.y = -splay; HR.thigh.rotation.y = splay;
 
       // Boyun ve kafa: gövde eğilse de kafa dengede kalır
-      const look = Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie + KG.clamp(turn * 0.07, -0.4, 0.4) * walkW;
-      J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1;
-      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1;
+      const wander = (Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie) * (1 - lookW) * (1 - lick);
+      const look = wander + lookYaw + 0.3 * lick + KG.clamp(turn * 0.07, -0.4, 0.4) * walkW;
+      const lickBob = lick * (0.5 + 0.07 * Math.sin(t * 9));
+      J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1 + lookPitch * 0.4 + lickBob * 0.9;
+      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob;
       J.neck.node.rotation.y = look * 0.5; J.head.node.rotation.y = look * 0.5 + Math.sin(t * 1.7) * 0.04;
-      J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit;
-      jaw.rotation.x = 0.5 * mw; // miyavlarken ağız açılır
+      J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit * (1 - lick) - 0.25 * lick;
+      jaw.rotation.x = 0.5 * mw + lick * (0.22 + 0.1 * Math.sin(t * 9)); // miyavlarken ve yalarken ağız açılır
+      // Göz bebekleri: gün ışığında ince yarık; zıplarken, koşarken, bir şeye odaklanınca büyür
+      const exc = Math.max(air, sw, mw, run * walkW, lookW * 0.45);
+      pup += (KG.clamp(0.2 + 0.75 * exc - 0.1 * wLie, 0, 1) - pup) * k(4);
+      const pi = Math.round(pup * 4);
+      if (pi !== pupI) { pupI = pi; for (const e of eyes) e.pupils.forEach((m, i) => m.setEnabled(i === pi)); }
 
       // Göz kırpma; yatarken gözler yarı kapalı (uykulu)
       blinkT -= dt;
@@ -363,6 +473,10 @@
       root.scaling.set(1 + 0.08 * L, 1 - 0.18 * L, 1 + 0.08 * L);
     }
 
-    return { root, meshes, update, J };
+    return {
+      root, meshes, shells, update, J,
+      setFur(on) { for (const s of shells) s.setEnabled(!!on); },
+      setVisibility(v) { for (const m of meshes) m.visibility = v; for (const s of shells) s.visibility = v; },
+    };
   };
 })();
