@@ -40,9 +40,13 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
 
 ## Mobil kuralları
-- Telefon varsayılanı "Düşük" kalite: gölge ve post-process kapalı, çözünürlük çarpanı ≤ 1.5. PC: "Yüksek".
+- Varsayılan her cihazda "Yüksek" (kullanıcı isteği). Seçim `localStorage` `kg.quality` içinde saklanır.
+  - Telefonda yüksek: gölge haritası 1024, bloom çekirdeği 24 (PC: 2048 / 48).
+  - Dinamik çözünürlük (`main.js`): 2 sn ortalama < 27 fps ise render çözünürlüğü 0.25 adım düşer (en az 1×), > 52 ise geri çıkar. Efektleri kapatmak yerine bunu kullan.
 - Işık sayısı en fazla 4 (StandardMaterial sınırı). Yeni ışık yerine mevcutları ayarla.
-- iOS: ses yalnızca dokunmayla başlar ("Başla" butonu); iPhone'da tam ekran API'si yok, ileride PWA ile çözülecek.
+- iOS: ses yalnızca dokunmayla başlar ("Başla" butonu).
+- Tam ekran: Android'de Fullscreen API (Başla'ya basınca + ⛶). iPhone'da API yok; `manifest.webmanifest` (display: fullscreen) + ana ekrana ekleme. iPhone Safari'de ⛶ butonu `#iosFull` rehberini açar.
+- Uygulama simgeleri `icons/` (PIL ile çizildi: amber gözlü siyah kedi yüzü).
 - Dikey ekranda "Telefonu yan çevir" uyarısı CSS ile gösterilir.
 - iOS Safari `user-scalable=no`'yu yok sayar: yakınlaştırma `* { touch-action: none }` + `controls.js` içindeki gesture/çift dokunma engelleriyle kapatılır. Bunları kaldırma; hızlı Zıpla basışları sayfayı büyütüp butonları ekran dışına itiyordu.
 - Tuvalde iki parmak = oyun içi kamera yakınlaştırma; kamera yalnızca kedi ileri giderken arkasına döner.

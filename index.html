@@ -7,8 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#151413">
+<meta name="apple-mobile-web-app-title" content="Kedi Oyunu">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Kedi Oyunu · Daire (prototip)</title>
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 <script>
   // Telefonda hata ayıklamak için: yakalanmayan hataları ekranda göster
   window.addEventListener('error', function (e) {
@@ -59,20 +63,33 @@
       <li><b>Zıpla</b> halka çıkan yere atlar</li>
       <li><b>Pati</b> eşyaya vur / su iç, <b>Miyav</b> miyavla</li>
     </ul>
+    <p class="ios-only tip">📱 Tam ekran için: Safari'de <b>Paylaş</b> ⬆ → <b>Ana Ekrana Ekle</b>, sonra oyunu ana ekrandaki simgeden aç.</p>
     <button id="btnStart">Başla</button>
+  </div>
+</div>
+<div id="iosFull" class="hidden">
+  <div class="card">
+    <h2>Tam ekran (iPhone)</h2>
+    <p>iPhone'da Safari, sayfaları tam ekran yapmaya izin vermiyor. Oyunu uygulama gibi açarsan adres çubuğu ve alt çubuk kaybolur:</p>
+    <ol>
+      <li>Alttaki <b>Paylaş</b> butonuna bas (kare ve yukarı ok ⬆)</li>
+      <li><b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b></li>
+      <li>Oyunu ana ekrandaki <b>Kedi Oyunu</b> simgesinden aç</li>
+    </ol>
+    <button id="iosFullClose">Tamam</button>
   </div>
 </div>
 <div id="rotate"><div>📱 ↻<br>Telefonu yan çevir</div></div>
 <div id="loading">Yükleniyor…</div>
 
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
-<script src="js/textures.js?v=5"></script>
-<script src="js/physics.js?v=5"></script>
-<script src="js/room.js?v=5"></script>
-<script src="js/cat.js?v=5"></script>
-<script src="js/controls.js?v=5"></script>
-<script src="js/camera.js?v=5"></script>
-<script src="js/audio.js?v=5"></script>
-<script src="js/main.js?v=5"></script>
+<script src="js/textures.js?v=6"></script>
+<script src="js/physics.js?v=6"></script>
+<script src="js/room.js?v=6"></script>
+<script src="js/cat.js?v=6"></script>
+<script src="js/controls.js?v=6"></script>
+<script src="js/camera.js?v=6"></script>
+<script src="js/audio.js?v=6"></script>
+<script src="js/main.js?v=6"></script>
 </body>
 </html>

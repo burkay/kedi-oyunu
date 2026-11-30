@@ -55,7 +55,7 @@
   const input = KG.createInput(canvas);
 
   // ---------- Gölgeler (yalnızca yüksek kalitede) ----------
-  const sg = new BABYLON.ShadowGenerator(2048, sun);
+  const sg = new BABYLON.ShadowGenerator(isTouch ? 1024 : 2048, sun);
   sg.usePercentageCloserFiltering = true;
   sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_MEDIUM;
   sg.bias = 0.0015; sg.normalBias = 0.015; sg.setDarkness(0.25);
@@ -64,22 +64,27 @@
   apt.pushables.forEach(p => p.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; }));
 
   // ---------- Kalite ----------
-  let high = !isTouch, pipeline = null;
+  // Varsayılan her cihazda "Yüksek" (gölge + bloom + FXAA). Oyuncunun seçimi hatırlanır.
+  // Telefonda kare hızı düşerse efektler kapanmaz; onun yerine çözünürlük kademeli düşürülür (aşağıda).
+  const saved = localStorage.getItem('kg.quality');
+  let high = saved ? saved === 'high' : true, pipeline = null;
+  const dpr = window.devicePixelRatio || 1;
+  let resMax = Math.min(dpr, 2), res = resMax; // render çözünürlüğü = CSS piksel × res
+  function applyRes() { engine.setHardwareScalingLevel(1 / res); }
   function applyQuality() {
-    const dpr = window.devicePixelRatio || 1;
-    engine.setHardwareScalingLevel(1 / Math.min(dpr, high ? 2 : 1.5));
+    resMax = Math.min(dpr, high ? 2 : 1.5); res = resMax; applyRes();
     sun.shadowEnabled = high;
     if (high && !pipeline) {
       pipeline = new BABYLON.DefaultRenderingPipeline('pp', true, scene, [rig.cam]);
       pipeline.fxaaEnabled = true;
       pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.82; pipeline.bloomWeight = 0.25;
-      pipeline.bloomKernel = 48; pipeline.bloomScale = 0.5;
+      pipeline.bloomKernel = isTouch ? 24 : 48; pipeline.bloomScale = 0.5;
       pipeline.imageProcessingEnabled = true;
     } else if (!high && pipeline) { pipeline.dispose(); pipeline = null; }
     $('btnQuality').textContent = 'Kalite: ' + (high ? 'Yüksek' : 'Düşük');
   }
   applyQuality();
-  $('btnQuality').addEventListener('click', () => { high = !high; applyQuality(); });
+  $('btnQuality').addEventListener('click', () => { high = !high; localStorage.setItem('kg.quality', high ? 'high' : 'low'); applyQuality(); });
 
   // ---------- Arayüz ----------
   let toastT = 0;
@@ -109,7 +114,16 @@
   $('btnFull').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen(); else tryFullscreen();
   });
-  if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('btnFull').style.display = 'none';
+  // iPhone Safari'de sayfa tam ekran yapılamaz; tek yol ana ekrana ekleyip simgeden açmak (manifest: fullscreen).
+  const standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const isIOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (standalone) $('btnFull').style.display = 'none';
+  else if (!canFull && isIOS) {
+    document.body.classList.add('ios-browser');
+    $('btnFull').addEventListener('click', () => $('iosFull').classList.remove('hidden'));
+    $('iosFullClose').addEventListener('click', () => $('iosFull').classList.add('hidden'));
+  } else if (!canFull) $('btnFull').style.display = 'none';
 
   let started = false;
   $('btnStart').addEventListener('click', () => {
@@ -122,7 +136,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
 
   // ---------- Oyun döngüsü ----------
-  let fpsT = 0;
+  let fpsT = 0, resT = 0, resN = 0;
   engine.runRenderLoop(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     input.poll();
@@ -176,11 +190,20 @@
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
     fpsT -= dt;
     if (fpsT <= 0) { fpsT = 0.5; { const f = engine.getFps(); $('fps').textContent = (isFinite(f) ? f.toFixed(0) : '–') + ' fps'; } }
+    // Dinamik çözünürlük: 2 sn ortalama < 27 fps ise çözünürlüğü düşür, > 52 ise geri yükselt
+    if (started) {
+      resT += dt; resN++;
+      if (resT >= 2) {
+        const avg = resN / resT; resT = 0; resN = 0;
+        if (avg < 27 && res > 1) { res = Math.max(1, res - 0.25); applyRes(); }
+        else if (avg > 52 && res < resMax) { res = Math.min(resMax, res + 0.25); applyRes(); }
+      }
+    }
   });
 
   window.addEventListener('resize', () => engine.resize());
   $('loading').classList.add('hidden');
 
   // Test ve hata ayıklama için
-  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, setQuality: h => { high = h; applyQuality(); } };
+  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, setQuality: h => { high = h; applyQuality(); }, getRes: () => res };
 })();

@@ -109,3 +109,19 @@ body.touch .desktop-only { display: none; }
   background: #151413; font-size: 18px; padding: 20px; text-align: center;
 }
 #loading.hidden { display: none; }
+
+/* ---------- iPhone: ana ekrana ekleme rehberi ---------- */
+.ios-only { display: none; }
+body.ios-browser .ios-only { display: block; }
+.card .tip { font-size: 13px; opacity: .85; background: rgba(255, 215, 106, .12); border-radius: 10px; padding: 8px 10px; }
+#iosFull {
+  position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center;
+  background: rgba(15, 14, 13, .6);
+}
+#iosFull.hidden { display: none; }
+#iosFull h2 { margin: 0 0 6px; font-size: 20px; }
+#iosFull ol { padding-left: 20px; font-size: 14px; line-height: 1.5; }
+#iosFullClose {
+  background: #ffd76a; color: #222; border: 0; border-radius: 12px; padding: 10px 26px;
+  font: 700 15px system-ui, sans-serif; pointer-events: auto;
+}
