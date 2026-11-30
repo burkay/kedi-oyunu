@@ -1,0 +1,183 @@
+// Oyunu ayağa kaldırır: motor, ışıklar, kalite ayarı, oyun döngüsü, arayüz.
+(function () {
+  const KG = window.KG;
+  const $ = id => document.getElementById(id);
+  const canvas = $('game');
+  const isTouch = matchMedia('(pointer: coarse)').matches;
+  if (isTouch) document.body.classList.add('touch');
+
+  const engine = new BABYLON.Engine(canvas, true, { stencil: true, powerPreference: 'high-performance' }, false);
+  const scene = new BABYLON.Scene(engine);
+  scene.clearColor = new BABYLON.Color4(0.81, 0.835, 0.85, 1);
+  scene.skipPointerMovePicking = true;
+  const ipc = scene.imageProcessingConfiguration;
+  ipc.toneMappingEnabled = true;
+  ipc.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
+  ipc.exposure = 1.2; ipc.contrast = 1.1;
+  ipc.vignetteEnabled = true; ipc.vignetteWeight = 0.9; ipc.vignetteStretch = 0.3;
+
+  const world = new KG.World();
+  const apt = KG.buildApartment(scene, world);
+
+  // ---------- Işıklar: bulutlu gün ışığı ----------
+  const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0.2, 1, 0.3), scene);
+  hemi.intensity = 0.62; hemi.diffuse = new BABYLON.Color3(1, 0.98, 0.95);
+  hemi.groundColor = new BABYLON.Color3(0.42, 0.38, 0.34); hemi.specular = new BABYLON.Color3(0.08, 0.08, 0.08);
+  const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.3, -0.55, -0.78), scene);
+  sun.position = new BABYLON.Vector3(4, 7, 9); sun.intensity = 0.9;
+  sun.diffuse = new BABYLON.Color3(1, 0.97, 0.92); sun.specular = new BABYLON.Color3(0.3, 0.3, 0.3);
+  sun.autoCalcShadowZBounds = true;
+  const fill = new BABYLON.PointLight('fill', new BABYLON.Vector3(1.5, 1.4, 2.3), scene);
+  fill.intensity = 0.35; fill.range = 6; fill.diffuse = new BABYLON.Color3(0.85, 0.9, 1); fill.specular = BABYLON.Color3.Black();
+  const fill2 = new BABYLON.PointLight('fill2', new BABYLON.Vector3(-3.8, 1.4, 1.6), scene);
+  fill2.intensity = 0.3; fill2.range = 5; fill2.diffuse = new BABYLON.Color3(0.9, 0.93, 1); fill2.specular = BABYLON.Color3.Black();
+
+  // ---------- Kedi ----------
+  const catVis = KG.createCat(scene, KG.canvasTex(scene, 't_tabby', 512, 256, KG.draw.tabby));
+  const cat = new KG.CatController(world, 0.45, -1.3);
+  cat.yaw = 0.25;
+
+  const blobMat = new BABYLON.StandardMaterial('m_blob', scene);
+  blobMat.diffuseTexture = KG.canvasTex(scene, 't_blob', 64, 64, KG.draw.blob, { alpha: true });
+  blobMat.useAlphaFromDiffuseTexture = true; blobMat.disableLighting = true; blobMat.emissiveColor = BABYLON.Color3.Black();
+  blobMat.zOffset = -2;
+  const blob = BABYLON.MeshBuilder.CreateGround('blob', { width: 0.42, height: 0.6 }, scene);
+  blob.material = blobMat; blob.isPickable = false;
+
+  // Zıplama hedefi halkası
+  const marker = BABYLON.MeshBuilder.CreateTorus('marker', { diameter: 0.24, thickness: 0.018, tessellation: 32 }, scene);
+  const mm = new BABYLON.StandardMaterial('m_marker', scene);
+  mm.emissiveColor = new BABYLON.Color3(1, 0.93, 0.6); mm.disableLighting = true; mm.alpha = 0.85;
+  marker.material = mm; marker.isPickable = false; marker.setEnabled(false);
+
+  const rig = new KG.FollowCam(scene);
+  rig.yaw = cat.yaw;
+  const input = KG.createInput(canvas);
+
+  // ---------- Gölgeler (yalnızca yüksek kalitede) ----------
+  const sg = new BABYLON.ShadowGenerator(2048, sun);
+  sg.usePercentageCloserFiltering = true;
+  sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_MEDIUM;
+  sg.bias = 0.0015; sg.normalBias = 0.015; sg.setDarkness(0.25);
+  apt.statics.forEach(s => { s.mesh.receiveShadows = true; if (s.cast) sg.addShadowCaster(s.mesh, false); });
+  catVis.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
+  apt.pushables.forEach(p => p.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; }));
+
+  // ---------- Kalite ----------
+  let high = !isTouch, pipeline = null;
+  function applyQuality() {
+    const dpr = window.devicePixelRatio || 1;
+    engine.setHardwareScalingLevel(1 / Math.min(dpr, high ? 2 : 1.5));
+    sun.shadowEnabled = high;
+    if (high && !pipeline) {
+      pipeline = new BABYLON.DefaultRenderingPipeline('pp', true, scene, [rig.cam]);
+      pipeline.fxaaEnabled = true;
+      pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.82; pipeline.bloomWeight = 0.25;
+      pipeline.bloomKernel = 48; pipeline.bloomScale = 0.5;
+      pipeline.imageProcessingEnabled = true;
+    } else if (!high && pipeline) { pipeline.dispose(); pipeline = null; }
+    $('btnQuality').textContent = 'Kalite: ' + (high ? 'Yüksek' : 'Düşük');
+  }
+  applyQuality();
+  $('btnQuality').addEventListener('click', () => { high = !high; applyQuality(); });
+
+  // ---------- Arayüz ----------
+  let toastT = 0;
+  function toast(msg, sec) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = sec || 2; }
+  const total = apt.pushables.length;
+  let knocked = 0;
+  $('objCount').textContent = `0/${total}`;
+
+  function onLand(p, fall, g) {
+    if (fall > 0.08) { if (p.clink) KG.Audio.clink(Math.min(1, fall)); else KG.Audio.thud(Math.min(1, fall * 0.8)); }
+    if (g < 0.02 && !p.counted) {
+      p.counted = true; knocked++;
+      $('objCount').textContent = `${knocked}/${total}`;
+      if (knocked === total) toast('Görev tamam! Ev darmadağın 😼', 4);
+      else toast(`Tak! ${p.name} yerde. (${knocked}/${total})`, 2.2);
+    }
+  }
+
+  function tryFullscreen() {
+    const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!rq || document.fullscreenElement) return;
+    try {
+      const r = rq.call(el, { navigationUI: 'hide' });
+      if (r && r.then) r.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => { }); }).catch(() => { });
+    } catch (_) { }
+  }
+  $('btnFull').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen(); else tryFullscreen();
+  });
+  if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('btnFull').style.display = 'none';
+
+  let started = false;
+  $('btnStart').addEventListener('click', () => {
+    started = true;
+    $('start').classList.add('hidden');
+    KG.Audio.init(); KG.Audio.resume();
+    if (isTouch) tryFullscreen();
+    toast('Evi keşfet! Masadaki eşyaları yere düşür 😼', 3);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
+
+  // ---------- Oyun döngüsü ----------
+  let fpsT = 0;
+  engine.runRenderLoop(() => {
+    const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+    input.poll();
+    if (!started) { input.mx = input.my = 0; input.jump = input.swat = input.meow = false; }
+
+    cat.update(dt, input, rig.yaw);
+    for (const e of cat.events) {
+      if (e === 'meow') { KG.Audio.meow(); toast('Miyav!', 1); }
+      else if (e === 'jump') KG.Audio.swish();
+      else if (e === 'land') KG.Audio.pat();
+      else if (e === 'swat') {
+        const hit = KG.catSwat(cat, apt.pushables);
+        if (hit) KG.Audio.swish();
+        else if (cat.pos.y < 0.05 && Math.hypot(cat.pos.x - apt.fountain.x, cat.pos.z - apt.fountain.z) < 0.45) {
+          cat.startDrink(); KG.Audio.lap(); toast('Lık lık… su içtin 💧', 2);
+        }
+      }
+    }
+    KG.catPush(cat, apt.pushables);
+    KG.updatePushables(world, apt.pushables, dt, onLand);
+
+    catVis.root.position.copyFrom(cat.pos);
+    catVis.root.rotation.y = cat.yaw;
+    catVis.update(dt, {
+      speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
+      swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
+    });
+
+    const gy = world.groundAt(cat.pos.x, cat.pos.z, 0.05, cat.pos.y + 0.01, 0);
+    const hgt = cat.pos.y - gy, sc = Math.max(0.4, 1 - hgt * 0.5);
+    blob.position.set(cat.pos.x, gy + 0.004, cat.pos.z);
+    blob.scaling.set(sc, 1, sc); blob.rotation.y = cat.yaw;
+    blobMat.alpha = Math.max(0.25, 1 - hgt * 0.6);
+
+    const t = cat.target;
+    if (t && started && !cat.jump) {
+      marker.setEnabled(true);
+      marker.position.set(t.x, t.y + 0.012, t.z);
+      const pulse = 1 + 0.12 * Math.sin(performance.now() * 0.008);
+      marker.scaling.set(pulse, 1, pulse);
+    } else marker.setEnabled(false);
+    $('btnJump').classList.toggle('ready', !!(t && started));
+
+    rig.update(dt, cat, input);
+    input.consume();
+    scene.render();
+
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+    fpsT -= dt;
+    if (fpsT <= 0) { fpsT = 0.5; $('fps').textContent = engine.getFps().toFixed(0) + ' fps'; }
+  });
+
+  window.addEventListener('resize', () => engine.resize());
+  $('loading').classList.add('hidden');
+
+  // Test ve hata ayıklama için
+  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, setQuality: h => { high = h; applyQuality(); } };
+})();

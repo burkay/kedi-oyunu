@@ -1,0 +1,47 @@
+# Kedi Oyunu (çalışma adı)
+
+3. şahıs kedi keşif oyunu (Stray türünden ilham alıyor ama özgün). Oyuncu bir tekir kedi; kullanıcının
+kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC tarayıcı + iOS/Android tarayıcı.
+
+## Teknoloji
+- Babylon.js (CDN, `https://cdn.babylonjs.com/babylon.js`, test edilen sürüm 9.38) + düz JavaScript.
+- Derleme adımı yok. ES modül değil, klasik `<script>` dosyaları; hepsi `window.KG` ad alanını paylaşır.
+- Görseller ve sesler prosedürel: dokular canvas ile (`js/textures.js`), sesler Web Audio ile (`js/audio.js`). Resim/ses dosyası yok.
+- Fizik kendi kodumuz (`js/physics.js`): mobilyalar eksen hizalı kutular, duvarlar 2B çizgi parçaları. Havok kullanılmıyor.
+
+## Çalıştırma
+- Yerel sunucu gerekir (file:// ile açınca önizleme statik kalıyor):
+  `python -m http.server 8766 --bind 127.0.0.1 --directory C:\Users\burka\Desktop\kedi-oyunu`
+- Claude önizlemesi: `C:\.claude\launch.json` içindeki `kedi-oyunu` yapılandırması (port 8766).
+- Telefonda test için sayfanın internetten (ör. GitHub Pages) ya da aynı ağdan sunulması gerekir.
+- Hata ayıklama: konsolda `KG.game` (cat, world, scene, apt, rig, setQuality).
+
+## Dosyalar
+- `index.html`: HUD, başlangıç ekranı, dokunmatik butonlar, script sırası (sıra önemli).
+- `css/style.css`: arayüz; `body.touch` dokunmatik cihazda eklenir.
+- `js/textures.js`: `KG.rng`, `KG.canvasTex`, `KG.draw.*` (parke, kumaş, manzara, tablolar, tekir kürk…).
+- `js/physics.js`: `KG.World`, `KG.CatController`, akıllı zıplama (`KG.findJumpTarget`), devrilen eşyalar.
+- `js/room.js`: `KG.buildApartment`: daire geometrisi, çarpışma kutuları, eşyalar; sonunda statik parçaları malzemeye göre birleştirir.
+- `js/cat.js`: `KG.createCat`: basit şekillerden kedi ve kodla animasyon (yürüme, koşma, zıplama, oturma, pati, su içme).
+- `js/controls.js`: klavye/fare + yüzen joystick ve butonlar.
+- `js/camera.js`: takip kamerası; `metadata.camBlock` olan parçalara çarpınca yaklaşır.
+- `js/main.js`: motor, ışıklar, gölgeler, kalite, oyun döngüsü, görev sayacı.
+
+## Koordinatlar ve kurallar
+- Metre cinsinden. x sağ (TV duvarı +x = 3.4), z ileri (cumba penceresi +z), y yukarı, tavan 2.7.
+- Mobilya eklerken: `box(ad, x0,y0,z0, x1,y1,z1, malzeme, { collide, jump, cam, cast })` veya görsel + ayrı `col(...)`.
+  - `collide:true` çarpışma kutusu ekler; `jump:false` akıllı zıplama hedefi olmasın.
+  - `cam:true` kamerayı durdurur (duvarlar ve büyük mobilyalar).
+- Kedi ölçüleri: yarıçap 0.15, boy 0.3, adım 0.12. Kedinin altından geçebileceği şeyler en az 0.3 yüksekte olmalı.
+- Akıllı zıplama yalnızca en az 0.16 m genişliğindeki ve üstünde 0.3 m boşluk olan yüzeylere hedef verir.
+- Çizgili kürk dokusu sadece gövde küresinde; başka kürelerde kutuplarda "hedef tahtası" deseni çıkar.
+
+## Mobil kuralları
+- Telefon varsayılanı "Düşük" kalite: gölge ve post-process kapalı, çözünürlük çarpanı ≤ 1.5. PC: "Yüksek".
+- Işık sayısı en fazla 4 (StandardMaterial sınırı). Yeni ışık yerine mevcutları ayarla.
+- iOS: ses yalnızca dokunmayla başlar ("Başla" butonu); iPhone'da tam ekran API'si yok, ileride PWA ile çözülecek.
+- Dikey ekranda "Telefonu yan çevir" uyarısı CSS ile gösterilir.
+
+## Yapma
+- Stray'in adını, karakterlerini, görsellerini ya da bölümlerini kopyalama; kendi kedimiz ve kendi hikâyemiz.
+- Ağır efektleri (hacimsel ışık, splat) telefonda varsayılan açma.
