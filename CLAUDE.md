@@ -27,7 +27,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - `js/cat.js`: `KG.createCat`: basit şekillerden kedi ve kodla animasyon (yürüme, koşma, zıplama, oturma, pati, su içme).
 - `js/controls.js`: klavye/fare + yüzen joystick ve butonlar.
 - `js/camera.js`: takip kamerası; `metadata.camBlock` olan parçalara çarpınca yaklaşır.
-- `js/main.js`: motor, ışıklar, gölgeler, kalite, oyun döngüsü, görev sayacı.
+- `js/main.js`: motor, ışıklar, gölgeler, kalite, oyun döngüsü, görevler.
+  - Görevler `tasks` dizisinde (her eşya + "tree", "drink"); `completeTask(key, mesaj)` ile tamamlanır. Görev hapına basınca kalan/tamamlanan listesi (`#tasks`) açılır. Yeni oda eklerken görevlerini de buraya ekle.
 
 ## Koordinatlar ve kurallar
 - Metre cinsinden. x sağ (TV duvarı +x = 3.4), z ileri (cumba penceresi +z), y yukarı, tavan 2.7.

@@ -125,3 +125,25 @@ body.ios-browser .ios-only { display: block; }
   background: #ffd76a; color: #222; border: 0; border-radius: 12px; padding: 10px 26px;
   font: 700 15px system-ui, sans-serif; pointer-events: auto;
 }
+
+/* ---------- Görev listesi (görev hapına basınca açılır) ---------- */
+#objWrap { position: relative; }
+#objective { pointer-events: auto; cursor: pointer; font: inherit; font-size: 14px; }
+#objective .caret { opacity: .7; font-size: 11px; display: inline-block; transition: transform .2s; }
+#objWrap.open .caret { transform: rotate(180deg); }
+#tasks {
+  position: absolute; top: calc(100% + 6px); left: 0; min-width: 230px; max-height: 70vh; overflow: auto;
+  pointer-events: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  background: rgba(22, 20, 18, .82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 14px; padding: 8px 14px 10px;
+}
+#tasks * { touch-action: pan-y; }
+#tasks.hidden { display: none; }
+#tasks .tHead { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; margin: 6px 0 3px; }
+#tasks ul { list-style: none; margin: 0; padding: 0; }
+#tasks li { font-size: 13.5px; line-height: 1.25; padding: 3px 0; display: flex; gap: 8px; }
+#tasks li::before { content: "○"; color: #ffe08a; width: 12px; flex: none; }
+#taskDone li { opacity: .6; text-decoration: line-through; }
+#taskDone li::before { content: "✓"; color: #8fd18f; text-decoration: none; }
+#tasks ul:empty::after { content: "—"; font-size: 13px; opacity: .5; }
+@media (max-height: 430px) { #tasks li { font-size: 12.5px; padding: 2px 0; } }

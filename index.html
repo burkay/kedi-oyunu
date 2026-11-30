@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Kedi Oyunu · Daire (prototip)</title>
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=8">
 <script>
   // Telefonda hata ayıklamak için: yakalanmayan hataları ekranda göster
   window.addEventListener('error', function (e) {
@@ -26,7 +26,13 @@
 
 <div id="hud">
   <div id="topbar">
-    <div id="objective" class="pill">Görev: eşyaları yere düşür <b id="objCount">0/7</b></div>
+    <div id="objWrap">
+      <button id="objective" class="pill">Görevler <b id="objCount">0/0</b> <span class="caret">▾</span></button>
+      <div id="tasks" class="hidden">
+        <div class="tHead">Kalan</div><ul id="taskTodo"></ul>
+        <div class="tHead">Tamamlanan</div><ul id="taskDone"></ul>
+      </div>
+    </div>
     <div id="topBtns">
       <span id="fps" class="pill small"></span>
       <button id="btnQuality" class="pill small">Kalite</button>
@@ -83,13 +89,13 @@
 <div id="loading">Yükleniyor…</div>
 
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
-<script src="js/textures.js?v=6"></script>
-<script src="js/physics.js?v=6"></script>
-<script src="js/room.js?v=6"></script>
-<script src="js/cat.js?v=6"></script>
-<script src="js/controls.js?v=6"></script>
-<script src="js/camera.js?v=6"></script>
-<script src="js/audio.js?v=6"></script>
-<script src="js/main.js?v=6"></script>
+<script src="js/textures.js?v=8"></script>
+<script src="js/physics.js?v=8"></script>
+<script src="js/room.js?v=8"></script>
+<script src="js/cat.js?v=8"></script>
+<script src="js/controls.js?v=8"></script>
+<script src="js/camera.js?v=8"></script>
+<script src="js/audio.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>

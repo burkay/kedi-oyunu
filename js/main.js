@@ -89,18 +89,43 @@
   // ---------- Arayüz ----------
   let toastT = 0;
   function toast(msg, sec) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = sec || 2; }
-  const total = apt.pushables.length;
-  let knocked = 0;
-  $('objCount').textContent = `0/${total}`;
+  // ---------- Görevler ----------
+  // Her eşya bir görev + birkaç keşif görevi. Görev hapına basınca kalan/tamamlanan listesi açılır.
+  const tasks = apt.pushables.map(p => ({ key: p, text: 'Yere düşür: ' + p.name, done: false }))
+    .concat([
+      { key: 'drink', text: 'Çeşmeden su iç', done: false },
+      { key: 'tree', text: 'Kedi ağacının tepesine çık', done: false },
+    ]);
+  function renderTasks() {
+    const n = tasks.filter(t => t.done).length;
+    $('objCount').textContent = `${n}/${tasks.length}`;
+    const li = t => { const e = document.createElement('li'); e.textContent = t.text; return e; };
+    $('taskTodo').replaceChildren(...tasks.filter(t => !t.done).map(li));
+    $('taskDone').replaceChildren(...tasks.filter(t => t.done).map(li));
+  }
+  // Görev tamamlanınca true döner (ilk seferde)
+  function completeTask(key, msg) {
+    const t = tasks.find(x => x.key === key);
+    if (!t || t.done) return false;
+    t.done = true; renderTasks();
+    const n = tasks.filter(x => x.done).length;
+    if (n === tasks.length) toast('Bütün görevler tamam! Aferin Sele 😼', 4);
+    else toast(`${msg} (${n}/${tasks.length})`, 2.2);
+    return true;
+  }
+  renderTasks();
+  $('objective').addEventListener('click', () => {
+    const open = $('tasks').classList.toggle('hidden') === false;
+    $('objWrap').classList.toggle('open', open);
+  });
+  // Liste açıkken başka bir yere dokununca kapansın (joystick alanını kapatmasın)
+  document.addEventListener('pointerdown', e => {
+    if (!$('objWrap').contains(e.target)) { $('tasks').classList.add('hidden'); $('objWrap').classList.remove('open'); }
+  }, true);
 
   function onLand(p, fall, g) {
     if (fall > 0.08) { if (p.clink) KG.Audio.clink(Math.min(1, fall)); else KG.Audio.thud(Math.min(1, fall * 0.8)); }
-    if (g < 0.02 && !p.counted) {
-      p.counted = true; knocked++;
-      $('objCount').textContent = `${knocked}/${total}`;
-      if (knocked === total) toast('Görev tamam! Ev darmadağın 😼', 4);
-      else toast(`Tak! ${p.name} yerde. (${knocked}/${total})`, 2.2);
-    }
+    if (g < 0.02 && !p.counted) { p.counted = true; completeTask(p, `Tak! ${p.name} yerde.`); }
   }
 
   function tryFullscreen() {
@@ -151,10 +176,11 @@
         const hit = KG.catSwat(cat, apt.pushables);
         if (hit) KG.Audio.swish();
         else if (cat.pos.y < 0.05 && Math.hypot(cat.pos.x - apt.fountain.x, cat.pos.z - apt.fountain.z) < 0.45) {
-          cat.startDrink(); KG.Audio.lap(); toast('Lık lık… su içtin 💧', 2);
+          cat.startDrink(); KG.Audio.lap(); if (!completeTask('drink', 'Lık lık… su içtin 💧')) toast('Lık lık… su içtin 💧', 2);
         }
       }
     }
+    if (cat.grounded && !cat.jump && cat.pos.y > 1.3) completeTask('tree', 'Zirvedesin! Evi tepeden izliyorsun 🐾');
     KG.catPush(cat, apt.pushables);
     KG.updatePushables(world, apt.pushables, dt, onLand);
 
@@ -205,5 +231,5 @@
   $('loading').classList.add('hidden');
 
   // Test ve hata ayıklama için
-  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, setQuality: h => { high = h; applyQuality(); }, getRes: () => res };
+  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, tasks, setQuality: h => { high = h; applyQuality(); }, getRes: () => res };
 })();
