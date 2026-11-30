@@ -325,6 +325,7 @@
     // ---------- Canlandırma ----------
     let phase = 0, t = 0, walkW = 0, sit = 0, lie = 0, air = 0, dk = 0, turn = 0, lastYaw = null;
     let blinkT = 2 + Math.random() * 3, blink = 0, lidNow = 1, earT = 3;
+    let strW = 0, rollW = 0;
     let lickW = 0, lookW = 0, lookYaw = 0, lookPitch = 0, breathP = 0, pup = 0.25, pupI = -1;
     const legF = n => ({ up: J['up' + n].node, fore: J['fore' + n].node, paw: J['paw' + n].node, jf: J['fore' + n], jp: J['paw' + n] });
     const legH = n => ({ thigh: J['thigh' + n].node, shin: J['shin' + n].node, meta: J['meta' + n].node, toes: J['toes' + n].node });
@@ -356,7 +357,12 @@
       sit += ((st.idle > 2.2 ? 1 : 0) - sit) * k(3.5);
       lie += ((st.idle > 9 ? 1 : 0) - lie) * k(1.6); // uzun süre beklerse "somun" gibi yatar
       dk += ((st.drinkT > 0 ? 1 : 0) - dk) * k(6);
-      const wSit = sit * (1 - lie), wLie = lie, wStand = 1 - sit;
+      // Uzun beklemede döngü: gerinme -> sırtüstü yuvarlanma -> somun. Başak sevince de sırtüstü döner (st.happy).
+      const cyc = st.idle > 13 ? (st.idle - 13) % 18 : -1, still = !moving && !st.airborne;
+      strW += ((still && cyc >= 0 && cyc < 2.6 ? 1 : 0) - strW) * k(3);
+      rollW += ((still && ((cyc > 3.2 && cyc < 10.5) || st.happy) ? 1 : 0) - rollW) * k(2.4);
+      const up2 = (1 - strW) * (1 - rollW);
+      const wSit = sit * (1 - lie) * up2, wLie = lie * up2, wStand = 1 - wSit - wLie - rollW, down = wSit + wLie;
       const mw = st.meowT > 0 ? Math.sin(Math.PI * Math.min(1, (0.8 - st.meowT) / 0.8)) : 0;
       const sw = st.swatT > 0 ? Math.sin(Math.PI * Math.min(1, (0.35 - st.swatT) / 0.35)) : 0;
       const run = KG.clamp((st.speed - 1.7) / 1.2, 0, 1), trot = KG.clamp((st.speed - 0.5) / 0.7, 0, 1);
@@ -365,7 +371,7 @@
       const lick = lickW * wSit;
       // Bakış: yakındaki bir şeye (eşya, Başak) kafasını çevirir. st.look dünya koordinatında nokta.
       let ty = 0, tp = 0;
-      if (st.look && !st.airborne && lick < 0.3) {
+      if (st.look && !st.airborne && lick < 0.3 && rollW < 0.3) {
         const cs = Math.cos(root.rotation.y), sn = Math.sin(root.rotation.y);
         const dx = st.look.x - root.position.x, dz = st.look.z - root.position.z;
         const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs - 0.22, ly = st.look.y - root.position.y - (0.32 + 0.05 * wSit - 0.13 * wLie);
@@ -397,6 +403,10 @@
       let aH = wStand * (gal * 0.1 * g2 + dk * 0.13) + wSit * -0.45 + wLie * -0.03;
       let a1 = wStand * (gal * -0.14 * g2) + wSit * -0.27 + wLie * 0.02;
       let a2 = wStand * (gal * -0.07 * g2 + dk * 0.05) + wSit * -0.1 + wLie * 0.02;
+      // Gerinme: sağrı havada, göğüs yere yakın, ön patiler ileri uzanır
+      hipY += strW * 0.02; aH += strW * 0.55; a1 += strW * 0.18; a2 += strW * 0.1;
+      // Sırtüstü: gövde kendi ekseninde döner, sırtı yere değer
+      hipY = lerp(hipY, 0.078, rollW);
       // Otururken omurga kamburlaşıp kısalır, ön bacaklar tam gerilir: sırt dikleşir
       const sq = 1 - 0.12 * wSit, legLen = 1 + 0.12 * wSit;
       J.sp1.node.position.z = J.sp1.lz * sq; J.sp2.node.position.z = J.sp2.lz * sq;
@@ -408,7 +418,8 @@
       const hj = rot(J.thighL.ly, J.thighL.lz, aH), Hy = hipY + hj[0], Hz = hipZ + hj[1];
       J.hips.node.position.set(0, hipY, hipZ);
       J.hips.node.rotation.x = aH; J.sp1.node.rotation.x = a1; J.sp2.node.rotation.x = a2;
-      J.sp1.node.rotation.y = -turn * 0.02 * walkW; J.sp2.node.rotation.y = turn * 0.03 * walkW;
+      J.hips.node.rotation.z = rollW * (2.75 + 0.32 * Math.sin(t * 2.3)); // yuvarlanırken sağa sola kıvranır
+      J.sp1.node.rotation.y = -turn * 0.02 * walkW + Math.sin(t * 1.7) * 0.2 * rollW; J.sp2.node.rotation.y = turn * 0.03 * walkW - Math.sin(t * 1.7) * 0.15 * rollW;
       // Nefes: göğüs kafesi hafifçe genişleyip daralır (hareket edince hızlanır)
       breathP += dt * (2 + 3 * walkW);
       J.sp1.node.scaling.x = 1 + 0.02 * Math.sin(breathP);
@@ -416,6 +427,7 @@
       // Pati hedefleri (kök uzayında y, z): pozların karışımı
       const front = (f, isSwat) => {
         let y = wStand * f[1] * walkW, z = wStand * (0.147 + f[0] * walkW) + wSit * Sz + wLie * (Sz + 0.045);
+        z = lerp(z, Sz + 0.13, strW);
         y = lerp(y, Sy - 0.105, air); z = lerp(z, Sz + 0.12, air);
         if (isSwat) {
           y = lerp(y, Sy - 0.035 + 0.008 * Math.sin(t * 9), lick); z = lerp(z, Sz + 0.075, lick);
@@ -434,18 +446,29 @@
       setHind(HL, Hy, Hz, tHL[0], tHL[1], aH, tHL[2], tHL[3]); setHind(HR, Hy, Hz, tHR[0], tHR[1], aH, tHR[2], tHR[3]);
       const splay = 0.3 * (wSit + wLie); // otururken dizler dışa açılır
       HL.thigh.rotation.y = -splay; HR.thigh.rotation.y = splay;
+      // Sırtüstüyken bacaklar havada: ön patiler göğse kıvrık, arka bacaklar açık ve uzanmış
+      const wg = Math.sin(t * 3.1);
+      for (const [L, s] of [[FL, -1], [FR, 1]]) {
+        L.up.rotation.x = lerp(L.up.rotation.x, -0.75 + 0.12 * wg * s, rollW); L.fore.rotation.x = lerp(L.fore.rotation.x, 1.7 + 0.15 * wg, rollW);
+        L.paw.rotation.x = lerp(L.paw.rotation.x, 0.7, rollW); L.up.rotation.z = 0.3 * s * rollW;
+      }
+      for (const [L, s] of [[HL, -1], [HR, 1]]) {
+        L.thigh.rotation.x = lerp(L.thigh.rotation.x, 0.75 - 0.1 * wg * s, rollW); L.shin.rotation.x = lerp(L.shin.rotation.x, -0.75, rollW);
+        L.meta.rotation.x = lerp(L.meta.rotation.x, 0.45, rollW); L.toes.rotation.x = lerp(L.toes.rotation.x, 0.3, rollW); L.thigh.rotation.z = 0.45 * s * rollW;
+      }
 
       // Boyun ve kafa: gövde eğilse de kafa dengede kalır
-      const wander = (Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie) * (1 - lookW) * (1 - lick);
+      const wander = (Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie) * (1 - lookW) * (1 - lick) * (1 - rollW);
       const look = wander + lookYaw + 0.3 * lick + KG.clamp(turn * 0.07, -0.4, 0.4) * walkW;
       const lickBob = lick * (0.5 + 0.07 * Math.sin(t * 9));
       J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1 + lookPitch * 0.4 + lickBob * 0.9;
-      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob;
+      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob - 0.3 * rollW;
       J.neck.node.rotation.y = look * 0.5; J.head.node.rotation.y = look * 0.5 + Math.sin(t * 1.7) * 0.04;
-      J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit * (1 - lick) - 0.25 * lick;
+      J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit * (1 - lick) - 0.25 * lick - 0.7 * rollW;
+      J.neck.node.rotation.z = -0.5 * rollW; // sırtüstüyken kafa yana döner, kameraya bakar
       jaw.rotation.x = 0.5 * mw + lick * (0.22 + 0.1 * Math.sin(t * 9)); // miyavlarken ve yalarken ağız açılır
       // Göz bebekleri: gün ışığında ince yarık; zıplarken, koşarken, bir şeye odaklanınca büyür
-      const exc = Math.max(air, sw, mw, run * walkW, lookW * 0.45);
+      const exc = Math.max(air, sw, mw, run * walkW, lookW * 0.45, rollW * 0.6);
       pup += (KG.clamp(0.2 + 0.75 * exc - 0.1 * wLie, 0, 1) - pup) * k(4);
       const pi = Math.round(pup * 4);
       if (pi !== pupI) { pupI = pi; for (const e of eyes) e.pupils.forEach((m, i) => m.setEnabled(i === pi)); }
@@ -465,9 +488,9 @@
       for (let i = 0; i < NT; i++) {
         const nd = tail[i], f = i / (NT - 1);
         nd.rotation.x = i === 0
-          ? lerp(lerp(0.3, 1.0, walkW * (1 - 0.5 * run)), 0.25, air) * wStand + 0.1 * wSit - 0.2 * wLie
-          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * sit;
-        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * sit - turn * 0.02 * walkW;
+          ? lerp(lerp(0.3, 1.0, walkW * (1 - 0.5 * run)), 0.25, air) * wStand + 0.1 * wSit - 0.2 * wLie + 0.55 * strW - 0.1 * rollW
+          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * down;
+        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * down + Math.sin(t * 2.6 - i * 0.5) * 0.2 * rollW - turn * 0.02 * walkW;
       }
       const L = st.land || 0;
       root.scaling.set(1 + 0.08 * L, 1 - 0.18 * L, 1 + 0.08 * L);

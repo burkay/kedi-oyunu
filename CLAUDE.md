@@ -34,7 +34,7 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - Pozlar (ayakta/yürüme/tırıs/dörtnal/oturma/somun/hava/pati/su içme) parametre karışımı; patiler `KG.ik2` ile hedefe basar. Otururken omurga kısalır, ön bacaklar %12 uzar (sırt dikleşsin diye).
   - Tüy katmanları (`opts.shells`, PC 10 / telefon 6, yalnızca Yüksek kalitede: `catVis.setFur`): `MeshKit.shell` ile gövde ve kafanın kaydırılmış kopyaları + `furAlpha` tel dokusu, alfa testli. Tüy boyu bölgeye göre (`furLen`): kuyruk/karın uzun, pati ve göz/burun çevresi kısa. Gölge ve aynaya yalnızca taban mesh girer.
   - Göz bebeği 5 hazır şekil (yarık..yuvarlak), heyecana göre seçilir. `st.look` verilirse kafa o noktaya döner (main.js: yakın eşya ya da Başak). Otururken 4.5-8 sn arası pati yalar; nefes `sp1` düğümünün x ölçeği.
-  - Sıradaki fikir (kullanıcının fotoğraflarından): sırtüstü yuvarlanma ve gerinme.
+  - Bekleme döngüsü (`st.idle`): 2.2 sn otur, 4.5-8 pati yala, 9 somun, 13'ten sonra 18 sn'lik döngü: gerin (`strW`) -> sırtüstü yuvarlan (`rollW`, kalça düğümünün z dönüşü; bacaklar IK yerine hazır poz) -> somun. Başak sevince `st.happy` ile hemen sırtüstü döner.
   - Kürk: `furCoat`/`furHead` + tel normal haritası + fresnel kenar parıltısı + yalnızca Sele'yi aydınlatan `seleSheen` ışığı (malzemelerde `maxSimultaneousLights = 5`).
 - `js/human.js`: `KG.createBasak`: Başak (Sele'nin "annesi", kullanıcının isteğiyle). Kanepenin solunda yastığa yaslanmış, meshkit ile pürüzsüz model.
   - Gövde tek loft; atlet ve şort `basakTorso` dokusuyla boyanır (u = 0.5 ön orta, v omurga boyunca). Yüz `basakFace` dokusu (kaş, dudak, allık, çil), gözler kapaklı, saç yontulmuş küre, gözlük tüp.

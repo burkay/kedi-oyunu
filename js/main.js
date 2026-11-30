@@ -195,7 +195,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
 
   // ---------- Oyun döngüsü ----------
-  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0, warm = 0;
+  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0, warm = 0, happyT = 0;
   const nearBasak = r => Math.hypot(cat.pos.x - basak.center.x, cat.pos.z - basak.center.z) < r + 0.35 && cat.pos.y > -0.01 && cat.pos.y < 0.8
     && Math.abs(cat.pos.z - basak.center.z) < r;
   engine.runRenderLoop(() => {
@@ -216,7 +216,7 @@
         const hit = KG.catSwat(cat, apt.pushables, world);
         if (hit) KG.Audio.swish();
         else if (nearBasak(0.95)) { // Başak'ın yanında pati: sevilir, mırlar
-          basak.pet(2.4); KG.Audio.purr(2.2);
+          basak.pet(2.4); KG.Audio.purr(2.2); happyT = 3.2; // sevilince sırtüstü döner
           if (!completeTask('pet', 'Başak seni sevdi 💕 Mırr…')) toast('Başak seni sevdi 💕 Mırr…', 2);
         }
         else if (cat.pos.y < 0.05 && Math.hypot(cat.pos.x - apt.fountain.x, cat.pos.z - apt.fountain.z) < 0.45) {
@@ -250,8 +250,9 @@
       if (d < lookD && Math.abs(n.y - cat.pos.y) < 1) { lookD = d; look = n; }
     }
     if (!look && Math.hypot(basak.head.x - cat.pos.x, basak.head.z - cat.pos.z) < 2.2) look = basak.head;
+    if (happyT > 0) happyT -= dt;
     catVis.update(dt, {
-      look,
+      look, happy: happyT > 0,
       speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
       swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
     });
