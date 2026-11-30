@@ -33,7 +33,7 @@
   fill2.intensity = 0.3; fill2.range = 5; fill2.diffuse = new BABYLON.Color3(0.9, 0.93, 1); fill2.specular = BABYLON.Color3.Black();
 
   // ---------- Kedi: Sele ----------
-  const catVis = KG.createCat(scene, KG.canvasTex(scene, 't_furBlack', 256, 256, KG.draw.furBlack));
+  const catVis = KG.createCat(scene);
   const cat = new KG.CatController(world, 0.45, -1.3);
   cat.yaw = 0.25;
 

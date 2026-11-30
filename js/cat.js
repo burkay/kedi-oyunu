@@ -1,190 +1,368 @@
-// Sele: ince yapılı dişi siyah kedi. Amber gözler (dikey yarık göz bebeği), büyük kulaklar
-// (içi pembemsi), uzun beyaz bıyıklar, göğüste küçük beyaz leke. Basit şekillerden yapılır,
-// kodla canlandırılır. İleride Blender'dan gelen gerçek bir modelle değiştirilebilir; update() arayüzü aynı kalır.
+// Sele: ince yapılı dişi siyah kedi (kullanıcının kendi kedisi; fotoğraflarına göre).
+// Tek parça pürüzsüz gövde (meshkit loft) + iskelet: omurga, boyun, eklemli bacaklar, kuyruk.
+// Bacaklar ters kinematikle (KG.ik2) yere basar; pozlar (ayakta, yürüme, koşma, oturma, somun,
+// havada, pati, su içme) üst düzey parametrelerin karışımıdır. Kafa ayrı yontulmuş parça:
+// amber gözler (göz kapaklı), büyük kulaklar, burun, açılan çene, uzun beyaz bıyıklar.
 (function () {
   const KG = window.KG = window.KG || {};
   const V = (x, y, z) => new BABYLON.Vector3(x, y, z);
   const lerp = (a, b, t) => a + (b - a) * t;
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const rot = (dy, dz, A) => [dy * Math.cos(A) - dz * Math.sin(A), dy * Math.sin(A) + dz * Math.cos(A)];
 
-  KG.createCat = function (scene, furTex) {
+  KG.createCat = function (scene) {
+    const D = KG.draw;
+    // ---------- Malzemeler ----------
+    const strandN = KG.normalTex(scene, 't_seleStrandN', 256, 256, D.furStrands, 1.6);
+    strandN.uScale = 3; strandN.vScale = 2; strandN.level = 0.5;
+    function furMat(name, tex) {
+      const m = new BABYLON.StandardMaterial(name, scene);
+      m.diffuseTexture = tex; m.bumpTexture = strandN;
+      m.specularColor = new BABYLON.Color3(0.27, 0.26, 0.3); m.specularPower = 11;
+      // Kenarlarda soluk parıltı: siyah kedi koyu zeminde düz siluete dönmesin
+      m.emissiveColor = new BABYLON.Color3(0.012, 0.011, 0.012);
+      m.emissiveFresnelParameters = new BABYLON.FresnelParameters();
+      m.emissiveFresnelParameters.leftColor = new BABYLON.Color3(0.15, 0.14, 0.16);
+      m.emissiveFresnelParameters.rightColor = BABYLON.Color3.Black();
+      m.emissiveFresnelParameters.power = 2.4; m.emissiveFresnelParameters.bias = 0.03;
+      m.maxSimultaneousLights = 5;
+      return m;
+    }
     function mat(n, hex, o) {
       o = o || {};
       const m = new BABYLON.StandardMaterial(n, scene);
       m.diffuseColor = BABYLON.Color3.FromHexString(hex);
       const s = o.spec != null ? o.spec : 0.04;
-      m.specularColor = new BABYLON.Color3(s, s, s);
-      if (o.power) m.specularPower = o.power;
+      m.specularColor = new BABYLON.Color3(s, s, s); m.specularPower = o.power || 32;
       if (o.emissive) m.emissiveColor = BABYLON.Color3.FromHexString(o.emissive);
       if (o.tex) m.diffuseTexture = o.tex;
-      if (o.alpha != null) m.alpha = o.alpha;
+      m.maxSimultaneousLights = 5;
       return m;
     }
-    // Siyah kürk: hafif parlak + kenarlarda soluk parıltı (fresnel). Fotoğraflardaki gibi
-    // ışık kenarlardan kayar; yoksa siyah kedi koyu zeminde düz bir siluete döner.
-    const fur = mat('catFur', '#ffffff', { tex: furTex, spec: 0.22, power: 20 });
-    fur.emissiveColor = new BABYLON.Color3(0.02, 0.018, 0.02);
-    fur.emissiveFresnelParameters = new BABYLON.FresnelParameters();
-    fur.emissiveFresnelParameters.leftColor = new BABYLON.Color3(0.16, 0.15, 0.17);
-    fur.emissiveFresnelParameters.rightColor = BABYLON.Color3.Black();
-    fur.emissiveFresnelParameters.power = 2.2; fur.emissiveFresnelParameters.bias = 0.05;
-    const whiteM = mat('catWhite', '#cfcac4');
-    const noseM = mat('catNose', '#262022', { spec: 0.45, power: 60 });
-    const earIn = mat('catEarIn', '#4e3437', { spec: 0.08 });
-    const mouthM = mat('catMouth', '#b0646c', { spec: 0.3 });
-    const socketM = mat('catSocket', '#0b0909', { spec: 0.2 });
-    const irisM = mat('catIris', '#ffffff', { tex: KG.canvasTex(scene, 't_catEye', 128, 128, KG.draw.catEye), emissive: '#3a2a08' });
-    const corneaM = mat('catCornea', '#000000', { spec: 1, power: 300, alpha: 0.22 });
+    const fur = furMat('seleFur', KG.canvasTex(scene, 't_seleCoat', 512, 512, D.furCoat));
+    const furHead = furMat('seleFurHead', KG.canvasTex(scene, 't_seleHead', 512, 512, D.furHead));
+    const lidM = mat('seleLid', '#0b0909', { spec: 0.12 });
+    const noseM = mat('seleNose', '#1c1718', { spec: 0.5, power: 50 });
+    const mouthM = mat('seleMouth', '#a55b66', { spec: 0.3 });
+    const eyeM = mat('seleEye', '#ffffff', { tex: KG.canvasTex(scene, 't_seleEye', 128, 128, D.seleEye), spec: 0.9, power: 220, emissive: '#3c2e10' });
+    const earInM = mat('seleEarIn', '#ffffff', { tex: KG.canvasTex(scene, 't_seleEarIn', 128, 128, D.earInner), spec: 0.06 });
 
     const root = new BABYLON.TransformNode('cat', scene);
-    // Pivot kalçada: oturunca gövde kalçanın etrafında döner
-    const pivot = new BABYLON.TransformNode('catPivot', scene);
-    pivot.parent = root; pivot.position.set(0, 0.2, -0.13);
     const meshes = [];
-    const P = (x, y, z) => V(x, y - 0.2, z + 0.13); // gövde koordinatı -> pivot koordinatı
-    const node = (n, parent, pos) => { const t = new BABYLON.TransformNode(n, scene); t.parent = parent; t.position.copyFrom(pos); return t; };
 
-    function sph(n, parent, pos, sc, m, seg) {
-      const s = BABYLON.MeshBuilder.CreateSphere(n, { diameter: 1, segments: seg || 12 }, scene);
-      s.parent = parent; s.position.copyFrom(pos); s.scaling.copyFrom(sc); s.material = m; s.isPickable = false;
-      meshes.push(s); return s;
+    // ---------- İskelet (duruş pozu: ayakta, +z'ye bakıyor) ----------
+    // Her kemik aynı yerdeki bir TransformNode'a bağlı: pozu düğümlere yazarız, kafa parçaları da düğüme asılır.
+    const skel = new BABYLON.Skeleton('seleSkel', 'seleSkel', scene);
+    const J = {};
+    function joint(name, parent, x, y, z) {
+      const p = parent ? J[parent] : null, lx = x - (p ? p.x : 0), ly = y - (p ? p.y : 0), lz = z - (p ? p.z : 0);
+      const bone = new BABYLON.Bone(name, skel, p ? p.bone : null, BABYLON.Matrix.Translation(lx, ly, lz));
+      const node = new BABYLON.TransformNode('j_' + name, scene);
+      node.parent = p ? p.node : root; node.position.set(lx, ly, lz);
+      bone.linkTransformNode(node);
+      return (J[name] = { bone, node, i: skel.bones.length - 1, x, y, z, lx, ly, lz });
     }
+    joint('hips', null, 0, 0.215, -0.13);
+    joint('sp1', 'hips', 0, 0.225, -0.03);
+    joint('sp2', 'sp1', 0, 0.225, 0.07);
+    joint('neck', 'sp2', 0, 0.25, 0.165);
+    joint('head', 'neck', 0, 0.3, 0.215);
+    const NT = 8, TL = 0.036;
+    for (let k = 0; k < NT; k++) joint('t' + k, k ? 't' + (k - 1) : 'hips', 0, 0.235, -0.2 - TL * k);
+    for (const [s, n] of [[-1, 'L'], [1, 'R']]) {
+      joint('up' + n, 'sp2', 0.042 * s, 0.205, 0.135);
+      joint('fore' + n, 'up' + n, 0.044 * s, 0.125, 0.105);
+      joint('paw' + n, 'fore' + n, 0.042 * s, 0.035, 0.125);
+      joint('thigh' + n, 'hips', 0.048 * s, 0.205, -0.135);
+      joint('shin' + n, 'thigh' + n, 0.056 * s, 0.125, -0.09);
+      joint('meta' + n, 'shin' + n, 0.05 * s, 0.062, -0.175);
+      joint('toes' + n, 'meta' + n, 0.05 * s, 0.016, -0.155);
+    }
+    const LF1 = Math.hypot(0.08, 0.03), LF2 = Math.hypot(0.09, 0.02), aU0 = Math.atan2(-0.03, -0.08), aF0 = Math.atan2(0.02, -0.09);
+    const LH1 = Math.hypot(0.08, 0.045), LH2 = Math.hypot(0.063, 0.085), aT0 = Math.atan2(0.045, -0.08), aS0 = Math.atan2(-0.085, -0.063);
 
-    // ---------- Gövde: ince, beli hafif içe kıvrık ----------
-    const body = sph('cBody', pivot, P(0, 0.19, 0), V(0.118, 0.138, 0.4), fur, 18);
-    sph('cChest', pivot, P(0, 0.198, 0.115), V(0.122, 0.148, 0.16), fur, 14);
-    sph('cHips', pivot, P(0, 0.205, -0.125), V(0.13, 0.148, 0.16), fur, 14);
-    // Boyun: göğüsten kafaya yumuşak geçiş (ayrı top gibi görünmesin)
-    const neck = sph('cNeck', pivot, P(0, 0.25, 0.195), V(0.092, 0.125, 0.115), fur, 14);
-    neck.rotation.x = -0.75;
-    sph('cNeck2', pivot, P(0, 0.285, 0.215), V(0.08, 0.09, 0.09), fur, 12);
-    sph('cChestW', pivot, P(0, 0.205, 0.19), V(0.016, 0.022, 0.012), whiteM, 8); // küçük beyaz tutam
+    // ---------- Gövde (tek parça, kemiklere bağlı) ----------
+    const B = new KG.MeshKit();
+    const w1 = a => [[J[a].i, 1]], w2 = (a, b, t) => [[J[a].i, 1 - t], [J[b].i, t]];
+    // Kesitler sağrıdan boyna: rx yan, ryT sırt, ryB karın yarıçapı; egg: sırtta dar, karında geniş
+    B.loft([
+      { p: [0, 0.218, -0.224], rx: 0.012, ry: 0.012, w: w1('hips') },
+      { p: [0, 0.215, -0.208], rx: 0.038, ryT: 0.042, ryB: 0.048, w: w1('hips') },
+      { p: [0, 0.212, -0.178], rx: 0.055, ryT: 0.056, ryB: 0.068, w: w1('hips') },
+      { p: [0, 0.21, -0.135], rx: 0.062, ryT: 0.062, ryB: 0.076, egg: 0.1, w: w1('hips') },
+      { p: [0, 0.212, -0.088], rx: 0.06, ryT: 0.06, ryB: 0.072, egg: 0.1, w: w2('hips', 'sp1', 0.45) },
+      { p: [0, 0.216, -0.04], rx: 0.054, ryT: 0.057, ryB: 0.062, egg: 0.1, w: w1('sp1') },
+      { p: [0, 0.216, 0.01], rx: 0.055, ryT: 0.057, ryB: 0.07, egg: 0.1, w: w2('sp1', 'sp2', 0.45) },
+      { p: [0, 0.214, 0.06], rx: 0.058, ryT: 0.06, ryB: 0.082, egg: 0.12, w: w1('sp2') },
+      { p: [0, 0.214, 0.105], rx: 0.058, ryT: 0.062, ryB: 0.086, egg: 0.12, w: w1('sp2') },
+      { p: [0, 0.219, 0.145], rx: 0.054, ryT: 0.06, ryB: 0.08, egg: 0.1, w: w1('sp2') },
+      { p: [0, 0.232, 0.176], rx: 0.05, ryT: 0.058, ryB: 0.07, w: w2('sp2', 'neck', 0.4) },
+      { p: [0, 0.252, 0.196], rx: 0.047, ryT: 0.054, ryB: 0.056, w: w1('neck') },
+      { p: [0, 0.275, 0.212], rx: 0.045, ryT: 0.05, ryB: 0.05, w: w2('neck', 'head', 0.5) },
+      { p: [0, 0.297, 0.228], rx: 0.04, ry: 0.042, w: w1('head') },
+      { p: [0, 0.308, 0.242], rx: 0.02, ry: 0.02, w: w1('head') },
+    ].map(r => ({ ...r, rx: r.rx * 1.12, ry: r.ry, ryT: r.ryT != null ? r.ryT * 1.07 : undefined, ryB: r.ryB != null ? r.ryB * 1.08 : undefined })), { seg: 24, sub: 2 });
+    // Kuyruk: kalın tüylü, uca doğru hafif incelen, ucu yuvarlak
+    const tr = [{ p: [0, 0.232, -0.185], rx: 0.018, ry: 0.018, w: w1('hips') }];
+    for (let k = 0; k < NT; k++) {
+      const z = -0.2 - TL * k, r = 0.0195 - 0.006 * k / NT;
+      tr.push({ p: [0, 0.235, z], rx: r, ry: r, w: k ? w2('t' + (k - 1), 't' + k, 0.5) : w2('hips', 't0', 0.5) });
+      tr.push({ p: [0, 0.235, z - TL / 2], rx: r - 0.0003, ry: r - 0.0003, w: w1('t' + k) });
+    }
+    tr.push({ p: [0, 0.235, -0.2 - TL * NT], rx: 0.011, ry: 0.011, w: w1('t' + (NT - 1)) });
+    tr.push({ p: [0, 0.235, -0.2 - TL * NT - 0.01], rx: 0.006, ry: 0.006, w: w1('t' + (NT - 1)) });
+    B.loft(tr, { seg: 12, v0: 0.6, v1: 0.05 });
+    for (const [s, n] of [[-1, 'L'], [1, 'R']]) {
+      const fx = 0.042 * s, hx = 0.05 * s;
+      // Ön bacak: omuz - dirsek - bilek - pati
+      B.loft([
+        { p: [fx * 0.9, 0.243, 0.126], rx: 0.012, ry: 0.02, w: w1('sp2') },
+        { p: [fx, 0.215, 0.132], rx: 0.027, ry: 0.04, w: w2('sp2', 'up' + n, 0.5) },
+        { p: [fx, 0.18, 0.125], rx: 0.028, ry: 0.04, w: w1('up' + n) },
+        { p: [fx, 0.15, 0.113], rx: 0.024, ry: 0.032, w: w1('up' + n) },
+        { p: [fx, 0.125, 0.105], rx: 0.02, ry: 0.026, w: w2('up' + n, 'fore' + n, 0.5) },
+        { p: [fx, 0.095, 0.11], rx: 0.0175, ry: 0.021, w: w1('fore' + n) },
+        { p: [fx, 0.062, 0.118], rx: 0.0155, ry: 0.018, w: w1('fore' + n) },
+        { p: [fx, 0.036, 0.125], rx: 0.0155, ry: 0.0175, w: w2('fore' + n, 'paw' + n, 0.5) },
+        { p: [fx, 0.02, 0.134], rx: 0.0195, ry: 0.019, w: w1('paw' + n) },
+        { p: [fx, 0.014, 0.15], rx: 0.021, ry: 0.014, w: w1('paw' + n) },
+        { p: [fx, 0.012, 0.164], rx: 0.013, ry: 0.009, w: w1('paw' + n) },
+      ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.18 : 1.2), ry: r.ry * (i < 5 ? 1.12 : 1.18) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
+      // Arka bacak: kalça - diz - topuk - parmaklar
+      B.loft([
+        { p: [hx * 0.9, 0.242, -0.142], rx: 0.014, ry: 0.025, w: w1('hips') },
+        { p: [hx, 0.21, -0.137], rx: 0.034, ry: 0.058, w: w2('hips', 'thigh' + n, 0.5) },
+        { p: [hx * 1.05, 0.172, -0.118], rx: 0.034, ry: 0.056, w: w1('thigh' + n) },
+        { p: [hx * 1.1, 0.146, -0.1], rx: 0.029, ry: 0.044, w: w1('thigh' + n) },
+        { p: [hx * 1.12, 0.125, -0.09], rx: 0.024, ry: 0.033, w: w2('thigh' + n, 'shin' + n, 0.5) },
+        { p: [hx * 1.06, 0.1, -0.125], rx: 0.02, ry: 0.026, w: w1('shin' + n) },
+        { p: [hx, 0.08, -0.152], rx: 0.017, ry: 0.021, w: w1('shin' + n) },
+        { p: [hx, 0.062, -0.175], rx: 0.0152, ry: 0.018, w: w2('shin' + n, 'meta' + n, 0.5) },
+        { p: [hx, 0.04, -0.167], rx: 0.014, ry: 0.0155, w: w1('meta' + n) },
+        { p: [hx, 0.019, -0.157], rx: 0.0175, ry: 0.017, w: w2('meta' + n, 'toes' + n, 0.5) },
+        { p: [hx, 0.013, -0.135], rx: 0.02, ry: 0.013, w: w1('toes' + n) },
+        { p: [hx, 0.011, -0.117], rx: 0.012, ry: 0.008, w: w1('toes' + n) },
+      ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.18 : 1.2), ry: r.ry * (i < 5 ? 1.12 : 1.18) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
+    }
+    const body = B.build('seleBody', scene, { skeleton: skel, material: fur });
+    body.parent = root; meshes.push(body);
 
-    // ---------- Kafa: küçük, elmacık kemikleri belirgin, kısa burun ----------
-    const head = node('cHead', pivot, P(0, 0.312, 0.245));
-    sph('cSkull', head, V(0, 0, 0), V(0.1, 0.088, 0.094), fur, 20);
-    sph('cCheeks', head, V(0, -0.018, 0.012), V(0.108, 0.062, 0.078), fur, 14);
-    sph('cBridge', head, V(0, -0.004, 0.042), V(0.024, 0.022, 0.03), fur, 10);
-    for (const s of [-1, 1]) sph('cPad', head, V(0.011 * s, -0.027, 0.045), V(0.029, 0.025, 0.028), fur, 10);
-    sph('cNose', head, V(0, -0.013, 0.0555), V(0.016, 0.011, 0.01), noseM, 10);
-    sph('cMouthIn', head, V(0, -0.031, 0.03), V(0.018, 0.01, 0.022), mouthM, 8); // ağız içi: yalnızca çene açılınca görünür
-    const jaw = node('cJaw', head, V(0, -0.034, 0.028));
-    sph('cJawM', jaw, V(0, -0.006, 0.012), V(0.026, 0.013, 0.03), fur, 10);
+    // ---------- Kafa ----------
+    const headN = new BABYLON.TransformNode('seleHead', scene);
+    headN.parent = J.head.node; headN.position.set(0, 0.018, 0.034);
+    const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
+    const HA = 0.057, HB = 0.047, HC = 0.053;
+    const bumps = [
+      [[0, -0.42, 0.9], 0.0165, 0.4],                                          // burun-ağız çıkıntısı
+      [[0.42, -0.5, 0.75], 0.0055, 0.28], [[-0.42, -0.5, 0.75], 0.0055, 0.28], // bıyık yastıkları
+      [[0.95, -0.35, 0.2], 0.007, 0.5], [[-0.95, -0.35, 0.2], 0.007, 0.5],     // yanaklar
+      [[0.43, 0.1, 0.9], -0.0035, 0.2], [[-0.43, 0.1, 0.9], -0.0035, 0.2],     // göz çukurları
+      [[0, 0.3, 0.95], 0.002, 0.3],                                            // alın
+      [[0, 1, 0], -0.003, 0.5],                                                // kulak arası düzlük
+    ].map(b => [nrm(b[0]), b[1], b[2]]);
+    function surf(d) {
+      let r = 1 / Math.sqrt((d[0] / HA) ** 2 + (d[1] / HB) ** 2 + (d[2] / HC) ** 2);
+      for (const b of bumps) {
+        const ang = Math.acos(KG.clamp(d[0] * b[0][0] + d[1] * b[0][1] + d[2] * b[0][2], -1, 1));
+        r += b[1] * Math.exp(-((ang / b[2]) ** 2));
+      }
+      return [d[0] * r, d[1] * r, d[2] * r];
+    }
+    const part = (build, name, material, parent) => {
+      const k = new KG.MeshKit(); build(k);
+      const m = k.build(name, scene, { material }); m.parent = parent; meshes.push(m); return m;
+    };
+    part(k => k.blob(d => surf([d.x, d.y, d.z]), { seg: 30, rows: 18, axis: 'z' }), 'seleSkull', furHead, headN);
+    // r: [x, y, z yarıçapları, isteğe bağlı: aşağı doğru daralma]
+    const ell = (name, pos, r, material, parent) => part(k => k.blob(d => [pos[0] + d.x * r[0] * (r[3] ? 1 + r[3] * d.y : 1), pos[1] + d.y * r[1], pos[2] + d.z * r[2]], { seg: 12, rows: 8 }), name, material, parent);
+    // Burun (koyu deri, aşağı doğru daralan üçgen), alt çene ve dil
+    const np = surf(nrm([0, -0.19, 0.98]));
+    ell('seleNose', [0, np[1] + 0.001, np[2] - 0.0032], [0.0088, 0.0058, 0.005, 0.45], noseM, headN);
+    const jaw = new BABYLON.TransformNode('seleJaw', scene);
+    jaw.parent = headN; jaw.position.set(0, -0.026, 0.008);
+    ell('seleJawM', [0, -0.009, 0.03], [0.0205, 0.011, 0.025], fur, jaw);
+    ell('seleTongue', [0, -0.003, 0.03], [0.013, 0.006, 0.02], mouthM, jaw);
 
-    // Gözler: koyu yuva + amber iris (yarık göz bebeği) + parlak kornea. Göz kırpma: grup y ölçeği.
+    // Gözler: amber küre kapağı + üst/alt göz kapağı (badem şekli iki kapağın arasında oluşur)
     const eyes = [];
     for (const s of [-1, 1]) {
-      const e = node('cEye', head, V(0.022 * s, 0.008, 0.04));
-      e.rotation.y = 0.32 * s; e.rotation.z = -0.15 * s; // hafif dışa ve yukarı: badem göz
-      sph('cSocket', e, V(0, 0, 0), V(0.025, 0.02, 0.015), socketM, 12);
-      const iris = BABYLON.MeshBuilder.CreateDisc('cIris', { radius: 0.0106, tessellation: 24 }, scene);
-      iris.parent = e; iris.position.z = 0.0071; iris.scaling.y = 0.88; iris.rotation.y = Math.PI; iris.material = irisM; iris.isPickable = false; meshes.push(iris);
-      sph('cCornea', e, V(0, 0, 0.005), V(0.023, 0.019, 0.011), corneaM, 12);
-      eyes.push(e);
+      const ed = nrm([0.43 * s, 0.1, 0.9]), ef = nrm([0.24 * s, 0.03, 0.96]), sp = surf(ed);
+      const e = new BABYLON.TransformNode('seleEyeN', scene);
+      e.parent = headN; e.position.set(sp[0] - ef[0] * 0.0078, sp[1] - ef[1] * 0.0078, sp[2] - ef[2] * 0.0078);
+      e.rotation.set(-Math.asin(ef[1]), Math.atan2(ef[0], ef[2]), 0.2 * s);
+      part(k => k.cap(0.0135, 1.2, { seg: 22, rows: 6 }), 'seleEyeball', eyeM, e);
+      const up = new BABYLON.TransformNode('lidU', scene), lo = new BABYLON.TransformNode('lidL', scene);
+      up.parent = e; lo.parent = e;
+      part(k => k.cap(0.0148, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidU', lidM, up);
+      part(k => k.cap(0.0148, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidL', lidM, lo);
+      eyes.push({ up, lo });
     }
-    // Kulaklar: büyük, ince, içi pembemsi
+    const setLids = open => { // 1 tam açık, 0 kapalı
+      const tu = lerp(-0.75, 0.78, open), tl = lerp(-0.1, 0.62, open);
+      for (const e of eyes) { e.up.rotation.x = -tu; e.lo.rotation.x = Math.PI + tl; }
+    };
+    setLids(1);
+
+    // Kulaklar: büyük, tabanı geniş, ucu hafif yuvarlak, içe doğru çukur
     const ears = [];
     for (const s of [-1, 1]) {
-      const e = node('cEar', head, V(0.032 * s, 0.026, -0.004)); // taban kafatasının içine gömülü: arada boşluk kalmasın
-      e.rotation.z = -0.42 * s; e.rotation.y = -0.25 * s;
-      const out = BABYLON.MeshBuilder.CreateCylinder('cEarO', { diameterTop: 0, diameterBottom: 0.072, height: 0.064, tessellation: 4 }, scene);
-      out.parent = e; out.position.y = 0.03; out.rotation.y = Math.PI / 4; out.scaling.z = 0.42; out.material = fur; out.isPickable = false; meshes.push(out);
-      const inn = BABYLON.MeshBuilder.CreateCylinder('cEarI', { diameterTop: 0, diameterBottom: 0.052, height: 0.05, tessellation: 4 }, scene);
-      inn.parent = e; inn.position.set(0, 0.028, 0.008); inn.rotation.y = Math.PI / 4; inn.scaling.z = 0.3; inn.material = earIn; inn.isPickable = false;
+      const e = new BABYLON.TransformNode('seleEar', scene);
+      e.parent = headN; e.position.set(0.037 * s, 0.027, -0.006);
+      e.rotation.set(-0.12, 0.4 * s, -0.5 * s);
+      const pt = (a, b, off) => {
+        const tt = -0.35 + 1.35 * b, x = (a - 0.5) * 2 * s, hw = 0.027 * (1 - Math.pow(Math.max(0, tt), 1.9)) * (tt < 0 ? 1 + tt * 1.6 : 1);
+        const cup = 0.0095 * (1 - x * x) * (1 - 0.55 * Math.max(0, tt));
+        return [x * hw, tt * 0.055, -cup + 0.006 * Math.max(0, tt) + off];
+      };
+      part(k => k.sheet((a, b) => pt(a, b, 0), 10, 10, [0, 0, -1]), 'seleEarOut', fur, e);
+      part(k => k.sheet((a, b) => pt(a, b, 0.0007), 10, 10, [0, 0, 1]), 'seleEarIn', earInM, e);
       ears.push(e);
     }
-    // Bıyıklar: yanaklardan 5'er uzun beyaz kıl + gözlerin üstünde 2'şer
+
+    // Bıyıklar: yastıklardan 6'şar uzun beyaz kıl + göz üstünde 3'er
     const lines = [];
     for (const s of [-1, 1]) {
-      for (let k = 0; k < 5; k++) {
-        const a = V(0.022 * s, -0.028 + k * 0.002, 0.052), dy = (k - 2) * 0.018;
-        lines.push([a, V(0.085 * s, -0.025 + dy * 0.6, 0.06), V(0.15 * s, -0.035 + dy, 0.035)]);
+      const pd = surf(nrm([0.4 * s, -0.5, 0.77]));
+      for (let k = 0; k < 6; k++) {
+        const a = [pd[0] + (k % 2) * 0.003 * s, pd[1] + (k - 2.5) * 0.0022, pd[2] - (k % 2) * 0.003], f = (k - 2.5) / 2.5;
+        const len = 0.068 + 0.012 * (1 - Math.abs(f));
+        lines.push([V(a[0], a[1], a[2]), V(a[0] + s * len * 0.5, a[1] + f * 0.008 + 0.002, a[2] + 0.008), V(a[0] + s * len, a[1] + f * 0.024 - 0.006, a[2] - 0.004)]);
       }
-      for (let k = 0; k < 2; k++) lines.push([V(0.022 * s, 0.026, 0.042), V(0.055 * s, 0.04 + k * 0.008, 0.05 + k * 0.006)]);
+      const bd = surf(nrm([0.36 * s, 0.42, 0.83]));
+      for (let k = 0; k < 2; k++) lines.push([V(bd[0], bd[1], bd[2]), V(bd[0] + s * (0.008 + k * 0.005), bd[1] + 0.014, bd[2] + 0.01), V(bd[0] + s * (0.014 + k * 0.01), bd[1] + 0.026 - k * 0.003, bd[2] + 0.012)]);
     }
-    const whisk = BABYLON.MeshBuilder.CreateLineSystem('cWhisk', { lines }, scene);
-    whisk.color = new BABYLON.Color3(0.96, 0.96, 0.94); whisk.alpha = 0.75; whisk.parent = head; whisk.isPickable = false;
+    const whisk = BABYLON.MeshBuilder.CreateLineSystem('seleWhisk', { lines }, scene);
+    whisk.color = new BABYLON.Color3(0.95, 0.95, 0.93); whisk.alpha = 0.42; whisk.parent = headN; whisk.isPickable = false;
 
-    // ---------- Bacaklar: uzun ve ince (omuz/kalça noktasından dönerler) ----------
-    function leg(n, x, z, back) {
-      const nd = node(n, pivot, P(x, 0.19, z));
-      const cap = BABYLON.MeshBuilder.CreateCapsule(n + 'c', { radius: back ? 0.021 : 0.019, height: 0.2, tessellation: 10, subdivisions: 1 }, scene);
-      cap.parent = nd; cap.position.y = -0.09; cap.material = fur; cap.isPickable = false; meshes.push(cap);
-      sph(n + 'p', nd, V(0, -0.184, 0.01), V(0.036, 0.022, 0.046), fur, 10);
-      if (back) sph(n + 't', nd, V(0, -0.03, -0.008), V(0.064, 0.125, 0.095), fur);
-      else sph(n + 'u', nd, V(0, -0.025, 0), V(0.05, 0.09, 0.06), fur);
-      return nd;
+    // Kürkte üstten gelen parıltı: yalnızca Sele'yi aydınlatan yumuşak ışık (pencere ışığı gibi mavimsi)
+    const sheen = new BABYLON.HemisphericLight('seleSheen', new BABYLON.Vector3(0.25, 1, 0.45), scene);
+    sheen.diffuse = new BABYLON.Color3(0.2, 0.21, 0.25); sheen.groundColor = BABYLON.Color3.Black();
+    sheen.specular = new BABYLON.Color3(0.75, 0.78, 0.9); sheen.intensity = 1;
+    sheen.includedOnlyMeshes = meshes.slice();
+
+    // ---------- Canlandırma ----------
+    let phase = 0, t = 0, walkW = 0, sit = 0, lie = 0, air = 0, dk = 0, turn = 0, lastYaw = null;
+    let blinkT = 2 + Math.random() * 3, blink = 0, lidNow = 1, earT = 3;
+    const legF = n => ({ up: J['up' + n].node, fore: J['fore' + n].node, paw: J['paw' + n].node, jf: J['fore' + n], jp: J['paw' + n] });
+    const legH = n => ({ thigh: J['thigh' + n].node, shin: J['shin' + n].node, meta: J['meta' + n].node, toes: J['toes' + n].node });
+    const FL = legF('L'), FR = legF('R'), HL = legH('L'), HR = legH('R');
+    const tail = []; for (let k = 0; k < NT; k++) tail.push(J['t' + k].node);
+
+    // Omuz S'den, pati hedefine (cy, cz): A = bağlı olduğu gövde parçasının eğimi
+    // len: bacak uzama çarpanı (otururken ön bacaklar tam gerilir, omuz yükselir)
+    function setFront(L, Sy, Sz, cy, cz, A, pawPitch, len) {
+      L.fore.position.set(L.jf.lx, L.jf.ly * len, L.jf.lz * len); L.paw.position.set(L.jp.lx, L.jp.ly * len, L.jp.lz * len);
+      const a = KG.ik2(Sy, Sz, cy + 0.035, cz - 0.02, LF1 * len, LF2 * len, false);
+      const dU = wrap(a[0] - aU0), dF = wrap(a[1] - aF0);
+      L.up.rotation.x = wrap(dU - A); L.fore.rotation.x = wrap(dF - dU); L.paw.rotation.x = wrap(pawPitch - dF);
     }
-    const legs = { fl: leg('lFL', -0.04, 0.13, false), fr: leg('lFR', 0.04, 0.13, false), bl: leg('lBL', -0.045, -0.14, true), br: leg('lBR', 0.045, -0.14, true) };
-
-    // ---------- Kuyruk: uzun, ince, uca doğru sivrilen 12 halkalı zincir ----------
-    const tail = [], NT = 12;
-    let parent = pivot;
-    for (let i = 0; i < NT; i++) {
-      const nd = node('tail' + i, parent, i === 0 ? P(0, 0.225, -0.24) : V(0, 0, -0.029));
-      const r = 0.017 - i * 0.0006;
-      const seg = BABYLON.MeshBuilder.CreateCapsule('tailS' + i, { radius: r, height: 0.046, tessellation: 10, subdivisions: 1 }, scene);
-      seg.parent = nd; seg.position.z = -0.015; seg.rotation.x = Math.PI / 2;
-      seg.material = fur; seg.isPickable = false; meshes.push(seg);
-      tail.push(nd); parent = nd;
+    // m: ayak tarağının (topuk-parmak arası) eğimi; otururken yere yatar (-1.16)
+    function setHind(L, Hy, Hz, cy, cz, A, m, toePitch) {
+      const mv = rot(-0.046, 0.02, m);
+      const a = KG.ik2(Hy, Hz, cy + 0.016 - mv[0], cz - 0.015 - mv[1], LH1, LH2, true);
+      const dT = wrap(a[0] - aT0), dS = wrap(a[1] - aS0);
+      L.thigh.rotation.x = wrap(dT - A); L.shin.rotation.x = wrap(dS - dT); L.meta.rotation.x = wrap(m - dS); L.toes.rotation.x = wrap(toePitch - m);
     }
-    const TK = 10 / NT; // eski 10 halkalı ayarları aynı toplam kıvrıma ölçekler
 
-    let phase = 0, t = 0, walkW = 0, sit = 0, lie = 0, air = 0, dk = 0, blinkT = 2 + Math.random() * 3, blink = 0, earT = 3;
     function update(dt, st) {
       t += dt;
       const k = r => Math.min(1, dt * r);
-      walkW += ((st.speed > 0.06 ? 1 : 0) - walkW) * k(8);
-      air += ((st.airborne ? 1 : 0) - air) * k(14);
-      sit += ((st.idle > 2.2 ? 1 : 0) - sit) * k(3);
-      lie += ((st.idle > 9 ? 1 : 0) - lie) * k(1.5); // uzun süre beklerse "somun" gibi yatar
+      const moving = st.speed > 0.06;
+      walkW += ((moving ? 1 : 0) - walkW) * k(8);
+      air += ((st.airborne ? 1 : 0) - air) * k(12);
+      sit += ((st.idle > 2.2 ? 1 : 0) - sit) * k(3.5);
+      lie += ((st.idle > 9 ? 1 : 0) - lie) * k(1.6); // uzun süre beklerse "somun" gibi yatar
       dk += ((st.drinkT > 0 ? 1 : 0) - dk) * k(6);
-      const sitW = sit * (1 - lie);
+      const wSit = sit * (1 - lie), wLie = lie, wStand = 1 - sit;
       const mw = st.meowT > 0 ? Math.sin(Math.PI * Math.min(1, (0.8 - st.meowT) / 0.8)) : 0;
       const sw = st.swatT > 0 ? Math.sin(Math.PI * Math.min(1, (0.35 - st.swatT) / 0.35)) : 0;
-      const run = KG.clamp((st.speed - 1.6) / 1.3, 0, 1);
+      const run = KG.clamp((st.speed - 1.7) / 1.2, 0, 1), trot = KG.clamp((st.speed - 0.5) / 0.7, 0, 1);
+      if (lastYaw === null) lastYaw = root.rotation.y;
+      turn += (KG.clamp(KG.angDiff(root.rotation.y, lastYaw) / Math.max(dt, 1e-3), -6, 6) - turn) * k(6);
+      lastYaw = root.rotation.y;
 
-      // Yürürken çapraz bacaklar birlikte (tırıs), koşarken ön ve arka çiftler birlikte (dörtnal)
-      phase += dt * st.speed * 11;
-      const amp = (0.5 + 0.3 * run) * walkW, s0 = Math.sin(phase), s1 = -s0;
-      let fl = s0 * amp, bl = s1 * amp, fr = lerp(s1, s0, run) * amp, br = lerp(s0, s1, run) * amp;
-      fl = lerp(fl, -0.9, air); fr = lerp(fr, -0.8, air); bl = lerp(bl, 0.85, air); br = lerp(br, 0.75, air);
-      fl += 0.5 * sitW; fr += 0.5 * sitW; bl -= 0.8 * sitW; br -= 0.8 * sitW;
-      fl += 1.45 * lie; fr += 1.45 * lie; bl -= 1.35 * lie; br -= 1.35 * lie; // patiler göğsün altına
-      fr = lerp(fr, -1.55, sw); // pati
-      legs.fl.rotation.x = fl; legs.fr.rotation.x = fr; legs.bl.rotation.x = bl; legs.br.rotation.x = br;
+      // Adım döngüsü: yavaşken dört vuruşlu yürüyüş, normalde çapraz tırıs, koşarken dörtnal
+      const freq = 1.7 + 0.5 * st.speed, duty = lerp(0.6, 0.4, run);
+      if (moving) phase = (phase + dt * freq) % 1;
+      const half = Math.min(0.12, st.speed * duty / freq / 2), liftH = lerp(0.03, 0.065, run);
+      const foot = off => { // [ileri-geri, yükseklik, kalkma oranı]
+        const p = (phase + off) % 1;
+        if (p < duty) return [half * (1 - 2 * p / duty), 0, 0];
+        const s = (p - duty) / (1 - duty), e = s * s * (3 - 2 * s), l = Math.sin(Math.PI * s);
+        return [half * (-1 + 2 * e), l * liftH, l];
+      };
+      const fFL = foot(lerp(0.25, 0.5, trot)), fFR = foot(lerp(lerp(0.75, 1, trot), 0.62, run)), fHL = foot(0), fHR = foot(lerp(0.5, 0.12, run));
+      const g2 = Math.sin(phase * 2 * Math.PI), gal = run * walkW;
 
-      pivot.rotation.x = -0.5 * sitW + 0.22 * dk;
-      pivot.position.y = 0.2 - 0.11 * sitW - 0.105 * lie - 0.03 * dk + Math.abs(Math.sin(phase)) * 0.012 * walkW;
-      head.rotation.x = 0.55 * dk - 0.35 * mw + 0.35 * sitW + 0.1 * lie;
-      head.rotation.y = Math.sin(t * 0.6) * 0.35 * sitW + Math.sin(t * 0.35) * 0.25 * lie + Math.sin(t * 1.7) * 0.05;
-      head.rotation.z = Math.sin(t * 0.4) * 0.08 * sitW;
-      jaw.rotation.x = 0.55 * mw; // miyavlarken ağız açılır
-      body.scaling.y = 0.138 * (1 + 0.025 * Math.sin(t * 3.2)); // nefes
+      // Gövde pozu: kalça yüksekliği ve omurga eğimleri
+      let hipY = wStand * (0.215 + walkW * 0.004 * Math.sin(phase * 4 * Math.PI) + gal * 0.012 * g2) + wSit * 0.092 + wLie * 0.087;
+      const hipZ = -0.13 + wSit * 0.04 + wLie * 0.01;
+      let aH = wStand * (gal * 0.1 * g2 + dk * 0.13) + wSit * -0.45 + wLie * -0.03;
+      let a1 = wStand * (gal * -0.14 * g2) + wSit * -0.27 + wLie * 0.02;
+      let a2 = wStand * (gal * -0.07 * g2 + dk * 0.05) + wSit * -0.1 + wLie * 0.02;
+      // Otururken omurga kamburlaşıp kısalır, ön bacaklar tam gerilir: sırt dikleşir
+      const sq = 1 - 0.12 * wSit, legLen = 1 + 0.12 * wSit;
+      J.sp1.node.position.z = J.sp1.lz * sq; J.sp2.node.position.z = J.sp2.lz * sq;
+      aH = lerp(aH, -0.1, air); a1 = lerp(a1, 0.04, air); a2 = lerp(a2, 0.05, air); hipY = lerp(hipY, 0.215, air);
+      const A1 = aH + a1, A2 = A1 + a2;
+      const p1 = rot(J.sp1.ly, J.sp1.lz * sq, aH), P1y = hipY + p1[0], P1z = hipZ + p1[1];
+      const p2 = rot(J.sp2.ly, J.sp2.lz * sq, A1), P2y = P1y + p2[0], P2z = P1z + p2[1];
+      const sh = rot(J.upL.ly, J.upL.lz, A2), Sy = P2y + sh[0], Sz = P2z + sh[1];
+      const hj = rot(J.thighL.ly, J.thighL.lz, aH), Hy = hipY + hj[0], Hz = hipZ + hj[1];
+      J.hips.node.position.set(0, hipY, hipZ);
+      J.hips.node.rotation.x = aH; J.sp1.node.rotation.x = a1; J.sp2.node.rotation.x = a2;
+      J.sp1.node.rotation.y = -turn * 0.02 * walkW; J.sp2.node.rotation.y = turn * 0.03 * walkW;
+
+      // Pati hedefleri (kök uzayında y, z): pozların karışımı
+      const front = (f, isSwat) => {
+        let y = wStand * f[1] * walkW, z = wStand * (0.147 + f[0] * walkW) + wSit * Sz + wLie * (Sz + 0.045);
+        y = lerp(y, Sy - 0.105, air); z = lerp(z, Sz + 0.12, air);
+        if (isSwat) { y = lerp(y, 0.12 + 0.05 * sw, sw); z = lerp(z, Sz + 0.13, sw); }
+        return [y, z, wStand * f[2] * walkW * 0.5 + air * 0.35 - (isSwat ? sw * 0.5 : 0)];
+      };
+      const hind = f => {
+        let y = wStand * f[1] * walkW, z = wStand * (-0.14 + f[0] * walkW) + wSit * (Hz + 0.085) + wLie * (Hz + 0.075);
+        y = lerp(y, Hy - 0.08, air); z = lerp(z, Hz - 0.16, air);
+        const m = lerp((wSit + wLie) * -1.16 + wStand * f[2] * walkW * 0.25, 0.5, air);
+        return [y, z, m, wStand * f[2] * walkW * 0.6 + air * 0.5];
+      };
+      const tFL = front(fFL), tFR = front(fFR, true), tHL = hind(fHL), tHR = hind(fHR);
+      setFront(FL, Sy, Sz, tFL[0], tFL[1], A2, tFL[2], legLen); setFront(FR, Sy, Sz, tFR[0], tFR[1], A2, tFR[2], legLen);
+      setHind(HL, Hy, Hz, tHL[0], tHL[1], aH, tHL[2], tHL[3]); setHind(HR, Hy, Hz, tHR[0], tHR[1], aH, tHR[2], tHR[3]);
+      const splay = 0.3 * (wSit + wLie); // otururken dizler dışa açılır
+      HL.thigh.rotation.y = -splay; HR.thigh.rotation.y = splay;
+
+      // Boyun ve kafa: gövde eğilse de kafa dengede kalır
+      const look = Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie + KG.clamp(turn * 0.07, -0.4, 0.4) * walkW;
+      J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1;
+      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1;
+      J.neck.node.rotation.y = look * 0.5; J.head.node.rotation.y = look * 0.5 + Math.sin(t * 1.7) * 0.04;
+      J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit;
+      jaw.rotation.x = 0.5 * mw; // miyavlarken ağız açılır
 
       // Göz kırpma; yatarken gözler yarı kapalı (uykulu)
       blinkT -= dt;
-      if (blinkT <= 0) { blink = 0.14; blinkT = 2.5 + Math.random() * 4; }
+      if (blinkT <= 0) { blink = 0.13; blinkT = 2.5 + Math.random() * 4; }
       if (blink > 0) blink -= dt;
-      const lid = blink > 0 ? 0.12 : 1 - 0.55 * lie;
-      for (const e of eyes) e.scaling.y += (lid - e.scaling.y) * k(30);
+      lidNow += ((blink > 0 ? 0 : 1 - 0.5 * wLie) - lidNow) * k(28); setLids(lidNow);
       // Kulak seğirmesi
       earT -= dt;
-      const tw = earT < 0 && earT > -0.15 ? 0.35 : 0;
-      if (earT < -0.15) earT = 2 + Math.random() * 5;
-      ears[0].rotation.x = -0.15 * mw; ears[1].rotation.x = -0.15 * mw - tw;
+      const tw = earT < 0 && earT > -0.14 ? 0.3 : 0;
+      if (earT < -0.14) earT = 2 + Math.random() * 5;
+      ears[0].rotation.x = -0.12 - 0.12 * mw; ears[1].rotation.x = -0.12 - 0.12 * mw - tw;
 
-      for (let i = 0; i < tail.length; i++) {
-        const nd = tail[i];
+      // Kuyruk: yürürken havada, otururken gövdenin yanına kıvrılır
+      for (let i = 0; i < NT; i++) {
+        const nd = tail[i], f = i / (NT - 1);
         nd.rotation.x = i === 0
-          ? lerp(lerp(0.35, 1.15, walkW), 0.2, air) * (1 - sit) + 0.45 * sitW + 0.25 * lie
-          : (lerp(lerp(-0.1, i < 7 ? 0.05 : -0.26, walkW), 0.02, air) * (1 - sit) + 0.03 * sit) * TK;
-        nd.rotation.y = (Math.sin(t * 2.1 - i * 0.5) * 0.12 * (1 - sit) * (1 - 0.5 * walkW) + 0.26 * sit * (i > 0 ? 1 : 0)) * TK
-          + 0.12 * lie * (i > 0 ? 1 : 0);
+          ? lerp(lerp(0.3, 1.0, walkW * (1 - 0.5 * run)), 0.25, air) * wStand + 0.1 * wSit - 0.2 * wLie
+          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * sit;
+        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * sit - turn * 0.02 * walkW;
       }
       const L = st.land || 0;
       root.scaling.set(1 + 0.08 * L, 1 - 0.18 * L, 1 + 0.08 * L);
     }
 
-    return { root, meshes, update };
+    return { root, meshes, update, J };
   };
 })();

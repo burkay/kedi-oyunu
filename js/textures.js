@@ -27,7 +27,113 @@
     return t;
   };
 
+  // Yükseklik çiziminden normal haritası üretir (kürk/saç telleri ışığı tel tel kırsın diye).
+  KG.normalTex = function (scene, name, w, h, drawHeight, strength) {
+    const t = new BABYLON.DynamicTexture(name, { width: w, height: h }, scene, true);
+    const ctx = t.getContext();
+    drawHeight(ctx, w, h);
+    const src = ctx.getImageData(0, 0, w, h).data, out = ctx.createImageData(w, h), d = out.data;
+    const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength, l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+      d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+    t.update(true);
+    t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+    t.anisotropicFilteringLevel = 4;
+    return t;
+  };
+
   const D = KG.draw = {};
+
+  // ---------- Sele (siyah kedi) dokuları ----------
+  // Tel tel kürk yüksekliği: dikey (v yönünde) ince çizgiler; normal haritasına çevrilir.
+  D.furStrands = function (ctx, w, h) {
+    const R = KG.rng(21);
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < w * h / 28; i++) {
+      const x = R() * w, y = R() * h, len = 8 + R() * 30, g = 60 + R() * 150 | 0, dx = (R() - 0.5) * 4;
+      ctx.strokeStyle = `rgba(${g},${g},${g},0.5)`; ctx.lineWidth = 0.8 + R() * 0.8;
+      for (const oy of [0, -h, h]) { ctx.beginPath(); ctx.moveTo(x, y + oy); ctx.lineTo(x + dx, y + oy + len); ctx.stroke(); }
+    }
+  };
+  // Siyah kürk: tam siyah değil; kahve-siyah zemin, tel tel açık/koyu kıllar, güneşte kızıla çalan lekeler.
+  function coatBase(ctx, w, h, seed) {
+    const R = KG.rng(seed);
+    ctx.fillStyle = '#1a1615'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) {
+      const x = R() * w, y = R() * h, r = w * (0.12 + R() * 0.2), g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, R() < 0.6 ? 'rgba(58,36,22,0.16)' : 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }
+    for (let i = 0; i < w * h / 16; i++) {
+      const x = R() * w, y = R() * h, len = 5 + R() * 16, k = R();
+      ctx.strokeStyle = k < 0.45 ? 'rgba(0,0,0,0.3)' : k < 0.9 ? 'rgba(92,82,78,0.16)' : 'rgba(150,140,132,0.14)';
+      ctx.lineWidth = 0.7 + R() * 0.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 2, y + len); ctx.stroke();
+    }
+    return R;
+  }
+  // Gövde: göğüste küçük beyaz tutam (u = 0.5 karın/göğüs çizgisi, v ≈ 0.82 boyun altı)
+  D.furCoat = function (ctx, w, h) {
+    const R = coatBase(ctx, w, h, 31), cx = 0.5 * w, cy = (1 - 0.82) * h;
+    for (let i = 0; i < 150; i++) {
+      const a = R() * Math.PI * 2, rr = Math.sqrt(R()), x = cx + Math.cos(a) * rr * w * 0.028, y = cy + Math.sin(a) * rr * h * 0.026;
+      ctx.strokeStyle = `rgba(${225 + R() * 25 | 0},${220 + R() * 25 | 0},${210 + R() * 25 | 0},${0.35 + 0.5 * (1 - rr)})`;
+      ctx.lineWidth = 0.8 + R();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 3, y + 4 + R() * 9); ctx.stroke();
+    }
+  };
+  // Kafa: burun ön kutupta (v = 1, tuvalin üstü), teller burundan geriye akar.
+  // Ağız çevresi hafif gri, gözle kulak arasında seyrek tüylü açık bölgeler.
+  D.furHead = function (ctx, w, h) {
+    coatBase(ctx, w, h, 32);
+    const g = ctx.createLinearGradient(0, 0, 0, h * 0.2);
+    g.addColorStop(0, 'rgba(96,88,86,0.3)'); g.addColorStop(1, 'rgba(96,88,86,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h * 0.2);
+    for (const s of [-1, 1]) {
+      const x = (0.5 + s * 0.115) * w, y = 0.3 * h, gg = ctx.createRadialGradient(x, y, 0, x, y, w * 0.07);
+      gg.addColorStop(0, 'rgba(86,72,66,0.34)'); gg.addColorStop(1, 'rgba(86,72,66,0)');
+      ctx.save(); ctx.translate(x, y); ctx.scale(0.6, 1.5); ctx.translate(-x, -y);
+      ctx.fillStyle = gg; ctx.fillRect(x - w * 0.1, y - w * 0.1, w * 0.2, w * 0.2); ctx.restore();
+    }
+  };
+  // Göz: altın-amber iris (kenarda koyu halka), orta genişlikte dikey göz bebeği, ışık noktası.
+  // Görünen kısım dokunun ~%85'i; dışı göz kapağının altında kalır.
+  D.seleEye = function (ctx, w, h) {
+    const cx = w / 2, cy = h / 2, r = w / 2, R = KG.rng(12);
+    ctx.fillStyle = '#070505'; ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 0.9);
+    g.addColorStop(0, '#f6e06a'); g.addColorStop(0.4, '#f4d046'); g.addColorStop(0.66, '#ecb82e'); g.addColorStop(0.82, '#c98a1a'); g.addColorStop(0.9, '#4a2c08'); g.addColorStop(1, '#070505');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 160; i++) {
+      const a = R() * Math.PI * 2, r0 = r * (0.2 + R() * 0.2), r1 = r * (0.5 + R() * 0.3);
+      ctx.strokeStyle = R() < 0.5 ? 'rgba(130,78,12,0.22)' : 'rgba(255,238,150,0.22)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
+    }
+    ctx.fillStyle = '#030202'; ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.2, r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(cx - r * 0.2, cy - r * 0.3, r * 0.1, r * 0.075, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(cx + r * 0.22, cy + r * 0.3, r * 0.05, 0, Math.PI * 2); ctx.fill();
+  };
+  // Kulak içi: kenarda siyah kürk, ortada pembemsi-kahve deri, iç kenardan çıkan açık renkli kıllar.
+  // u = 0 iç kenar (kafanın ortasına bakan), v = 0 taban, v = 1 uç.
+  D.earInner = function (ctx, w, h) {
+    const R = KG.rng(14);
+    ctx.fillStyle = '#141010'; ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.62, 0, w * 0.5, h * 0.62, w * 0.5);
+    g.addColorStop(0, '#6a4a48'); g.addColorStop(0.55, '#553837'); g.addColorStop(1, 'rgba(20,16,16,0)');
+    ctx.save(); ctx.translate(w * 0.5, h * 0.62); ctx.scale(0.74, 1.25); ctx.translate(-w * 0.5, -h * 0.62);
+    ctx.fillStyle = g; ctx.fillRect(-w, -h, w * 3, h * 3); ctx.restore();
+    const g2 = ctx.createRadialGradient(w * 0.5, h * 0.95, 0, w * 0.5, h * 0.95, w * 0.42);
+    g2.addColorStop(0, 'rgba(8,5,5,0.95)'); g2.addColorStop(1, 'rgba(8,5,5,0)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) {
+      const y0 = h * (0.45 + R() * 0.5), len = w * (0.25 + R() * 0.4);
+      ctx.strokeStyle = `rgba(205,198,190,${0.12 + R() * 0.2})`; ctx.lineWidth = 0.8 + R() * 0.7;
+      ctx.beginPath(); ctx.moveTo(w * 0.08, y0); ctx.quadraticCurveTo(w * 0.08 + len * 0.5, y0 - h * 0.1, w * 0.08 + len, y0 - h * (0.12 + R() * 0.15)); ctx.stroke();
+    }
+  };
 
   // Açık meşe parke (fotoğraftaki zemin)
   D.wood = function (ctx, w, h) {
@@ -239,55 +345,8 @@
     ctx.fillStyle = '#e7b840'; ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
   };
 
-  // Tekir kürk: halka şeklinde dalgalı çizgiler (x yönünde kesintisiz)
-  D.furPlain = function (ctx, w, h) {
-    const R = KG.rng(6);
-    ctx.fillStyle = '#a3927f'; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < w * h / 12; i++) {
-      ctx.fillStyle = R() < 0.5 ? 'rgba(50,42,34,0.12)' : 'rgba(225,212,195,0.12)';
-      ctx.fillRect(R() * w, R() * h, 1.5, 3);
-    }
-  };
-  D.tabby = function (ctx, w, h) {
-    const R = KG.rng(5);
-    D.furPlain(ctx, w, h);
-    ctx.strokeStyle = 'rgba(58,47,37,0.62)';
-    for (let y = 8; y < h; y += h / 11) {
-      ctx.lineWidth = 2.5 + R() * 4;
-      ctx.beginPath();
-      for (let x = 0; x <= w; x += 8) {
-        const yy = y + Math.sin(x / w * Math.PI * 2 * 3 + y) * 4 + Math.sin(x / w * Math.PI * 2 * 7) * 2;
-        if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-      }
-      ctx.stroke();
-    }
-  };
 
-  // Sele'nin siyah kürkü: tam siyah değil, kahve-siyah; açık kıl tüyleri şekli okunur kılar
-  D.furBlack = function (ctx, w, h) {
-    const R = KG.rng(8);
-    ctx.fillStyle = '#1f1b1c'; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < w * h / 10; i++) {
-      ctx.fillStyle = R() < 0.6 ? 'rgba(0,0,0,0.15)' : 'rgba(110,98,96,0.08)';
-      ctx.fillRect(R() * w, R() * h, 1, 3);
-    }
-  };
 
-  // Sele'nin gözü: amber iris (merkezde sarı, kenarda koyu halka), dikey yarık göz bebeği, ışık noktası
-  D.catEye = function (ctx, w, h) {
-    const cx = w / 2, cy = h / 2, r = w / 2;
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, '#f7d65a'); g.addColorStop(0.45, '#e9b231'); g.addColorStop(0.82, '#c7871c'); g.addColorStop(0.93, '#5a3a0c'); g.addColorStop(1, '#1a1206');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    const R = KG.rng(11);
-    for (let i = 0; i < 90; i++) { // iris lifleri
-      const a = R() * Math.PI * 2, r0 = r * (0.15 + R() * 0.2), r1 = r * (0.6 + R() * 0.3);
-      ctx.strokeStyle = R() < 0.5 ? 'rgba(120,70,10,0.25)' : 'rgba(255,230,140,0.2)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
-    }
-    ctx.fillStyle = '#050403'; ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.075, h * 0.4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(cx - w * 0.16, cy - h * 0.2, w * 0.06, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-  };
 
   // Kedinin altındaki yumuşak gölge
   D.blob = function (ctx, w, h) {
