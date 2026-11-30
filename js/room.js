@@ -375,8 +375,9 @@
     ell('pillow3', 1.6, 0.58, 1.62, 0.34, 0.3, 0.13, M.sofa);
     box('throwTop', -0.1, 0.46, 1.1, 0.86, 0.485, 1.74, M.throwW);
     box('throwFront', -0.1, 0.12, 1.085, 0.86, 0.485, 1.1, M.throwW);
-    box('laptop', 0.95, 0.46, 1.3, 1.27, 0.472, 1.52, M.roseGold);
-    const lid = box('laptopLid', 0.95, 0.472, 1.515, 1.27, 0.68, 1.523, M.roseGold); lid.rotation.x = -0.25;
+    // Laptop sağ minderin ucunda (sol tarafta Başak yatıyor)
+    box('laptop', 1.5, 0.46, 1.3, 1.82, 0.472, 1.52, M.roseGold);
+    const lid = box('laptopLid', 1.5, 0.472, 1.515, 1.82, 0.68, 1.523, M.roseGold); lid.rotation.x = -0.25;
     [[-0.05, 1.15], [1.85, 1.15], [-0.05, 1.92], [1.85, 1.92]].forEach(p => cyl('sofaLeg', p[0], 0, p[1], 0.025, 0.1, M.metal));
     col(-0.24, 0, 1.1, 1.9, 0.47, 1.74, true, 'sofaSeat');
     col(-0.24, 0, 1.74, 1.9, 0.82, 1.97, true, 'sofaBack');

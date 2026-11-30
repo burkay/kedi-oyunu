@@ -29,6 +29,9 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - `pushable(ad, tür, x, y0, z, { r, h, clink, task, msg }, build)`: `task` görev listesindeki yazı (varsayılan "Yere düşür: ad"), `msg` tamamlanınca çıkan mesaj. Yerdeki eşyalar (y0 = 0) "Devir: …".
   - Ayna (`apt.mirror`): yüksek kalitede `MirrorTexture` (main.js `setupMirror`), yalnızca kedi 4.5 m yakındayken güncellenir.
 - `js/cat.js`: `KG.createCat`: basit şekillerden Sele ve kodla animasyon (yürüme, koşma, zıplama, oturma, 9 sn sonra somun gibi yatma, pati, su içme, miyavlarken ağız açma, göz kırpma, kulak seğirmesi). Kürk: `KG.draw.furBlack` + fresnel kenar parıltısı; göz: `KG.draw.catEye`.
+- `js/human.js`: `KG.createBasak`: Başak (Sele'nin "annesi", kullanıcının isteğiyle). Kanepenin sol tarafında yarı uzanmış, stilize model.
+  Hareketsiz parçalar malzemeye göre birleştirilir (FPS için); kafa (Sele'ye döner) ve kollar (okşama) ayrı. Kucak (x 0.32..1.12, y 0.6) zıplanabilir.
+  Gerçek bir kişi: fotoğraf gerçekliğine yaklaştırma, karikatürleştirme; değişiklikleri kullanıcıya sor.
 - `js/controls.js`: klavye/fare + yüzen joystick ve butonlar.
 - `js/camera.js`: takip kamerası; `metadata.camBlock` olan parçalara çarpınca yaklaşır.
 - `js/main.js`: motor, ışıklar, gölgeler, kalite, oyun döngüsü, görevler.

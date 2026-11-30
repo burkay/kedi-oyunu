@@ -61,6 +61,9 @@
   sg.bias = 0.0015; sg.normalBias = 0.015; sg.setDarkness(0.25);
   apt.statics.forEach(s => { s.mesh.receiveShadows = true; if (s.cast) sg.addShadowCaster(s.mesh, false); });
   catVis.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
+  // Başak: kanepede (human.js)
+  const basak = KG.createBasak(scene, world);
+  basak.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
   apt.pushables.forEach(p => p.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; }));
 
   // ---------- Kalite ----------
@@ -120,6 +123,9 @@
       { key: 'tree', text: 'Kedi ağacının tepesine çık', done: false },
       { key: 'fridge', text: 'Buzdolabının üstüne çık', done: false },
       { key: 'mirror', text: 'Aynada kendine bak', done: false },
+      { key: 'basakMeow', text: "Başak'a miyavla", done: false },
+      { key: 'pet', text: 'Başak seni sevsin (yanında pati)', done: false },
+      { key: 'lap', text: "Başak'ın kucağına çık", done: false },
     ]);
   function renderTasks() {
     const n = tasks.filter(t => t.done).length;
@@ -151,7 +157,7 @@
   function onLand(p, fall, g) {
     if (p.floorItem) fall = Math.max(fall, 0.35); // yerdeki eşya devrilince de ses çıksın
     if (fall > 0.08) { if (p.clink) KG.Audio.clink(Math.min(1, fall)); else KG.Audio.thud(Math.min(1, fall * 0.8)); }
-    if (g < 0.02 && !p.counted) { p.counted = true; completeTask(p, p.msg); }
+    if (g < 0.02 && !p.counted) { p.counted = true; completeTask(p, (Math.random() < 0.35 ? 'Başak: "Seleee!" 😾  ' : '') + p.msg); }
   }
 
   function tryFullscreen() {
@@ -187,7 +193,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
 
   // ---------- Oyun döngüsü ----------
-  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0;
+  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0;
+  const nearBasak = r => Math.hypot(cat.pos.x - basak.center.x, cat.pos.z - basak.center.z) < r + 0.35 && cat.pos.y > -0.01 && cat.pos.y < 0.8
+    && Math.abs(cat.pos.z - basak.center.z) < r;
   engine.runRenderLoop(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     input.poll();
@@ -195,12 +203,20 @@
 
     cat.update(dt, input, rig.yaw);
     for (const e of cat.events) {
-      if (e === 'meow') { KG.Audio.meow(); toast('Sele: Miyav!', 1); }
+      if (e === 'meow') {
+        KG.Audio.meow();
+        if (nearBasak(1.4)) { basak.pet(1); if (!completeTask('basakMeow', 'Başak: "Efendim Selişko?" 😊')) toast('Başak: "Efendim Selişko?" 😊', 2); }
+        else toast('Sele: Miyav!', 1);
+      }
       else if (e === 'jump') KG.Audio.swish();
       else if (e === 'land') KG.Audio.pat();
       else if (e === 'swat') {
         const hit = KG.catSwat(cat, apt.pushables, world);
         if (hit) KG.Audio.swish();
+        else if (nearBasak(0.95)) { // Başak'ın yanında pati: sevilir, mırlar
+          basak.pet(2.4); KG.Audio.purr(2.2);
+          if (!completeTask('pet', 'Başak seni sevdi 💕 Mırr…')) toast('Başak seni sevdi 💕 Mırr…', 2);
+        }
         else if (cat.pos.y < 0.05 && Math.hypot(cat.pos.x - apt.fountain.x, cat.pos.z - apt.fountain.z) < 0.45) {
           cat.startDrink(); KG.Audio.lap(); if (!completeTask('drink', 'Lık lık… su içtin 💧')) toast('Lık lık… su içtin 💧', 2);
         }
@@ -213,6 +229,12 @@
     if (cat.pos.y < 0.1 && cat.pos.z < mr.z + 1.1 && cat.pos.x > mr.x0 && cat.pos.x < mr.x1 && facingMirror && cat.speed < 0.4) mirrorT += dt; else mirrorT = 0;
     if (mirrorT > 1) completeTask('mirror', 'Aynadaki bu güzel kedi de kim? 🪞');
     updateMirror();
+    // Başak'ın kucağı: bacaklarının üstünde ~1 sn durunca
+    const L = basak.lap, onLap = cat.grounded && !cat.jump && Math.abs(cat.pos.y - L.y) < 0.05 && cat.pos.x > L.x0 && cat.pos.x < L.x1 && cat.pos.z > L.z0 && cat.pos.z < L.z1;
+    lapT = onLap ? lapT + dt : 0;
+    if (lapT > 1 && completeTask('lap', "Mırr… Başak'ın kucağı evin en sıcak yeri 💕")) { basak.pet(3); KG.Audio.purr(3); }
+    if (onLap && lapT > 1) basak.pet(0.2);
+    basak.update(dt, cat);
     KG.catPush(cat, apt.pushables);
     KG.updatePushables(world, apt.pushables, dt, onLand);
 
@@ -263,5 +285,5 @@
   $('loading').classList.add('hidden');
 
   // Test ve hata ayıklama için
-  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, tasks, setQuality: h => { high = h; applyQuality(); }, getRes: () => res };
+  KG.game = { engine, scene, world, apt, cat, catVis, rig, input, tasks, basak, setQuality: h => { high = h; applyQuality(); }, getRes: () => res };
 })();

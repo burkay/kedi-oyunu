@@ -73,6 +73,24 @@
       this.thud(v * 0.5);
     },
     pat() { this.thud(0.06); },
+    // Mırlama: alçak gürültü, saniyede ~26 kez açılıp kapanan ses (nefes alıp verir gibi iki dalga)
+    purr(sec) {
+      const c = this.ctx; if (!c) return;
+      const t = c.currentTime, d = sec || 2.2, s = this._noise(); s.loop = true;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
+      const am = c.createGain(); am.gain.value = 0.5;
+      const lfo = c.createOscillator(); lfo.frequency.value = 26;
+      const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      for (let i = 0; i < Math.ceil(d / 1.1); i++) {
+        const t0 = t + i * 1.1;
+        g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.35); g.gain.exponentialRampToValueAtTime(0.15, t0 + 1.05);
+      }
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.2);
+      s.connect(f); f.connect(am); am.connect(g); g.connect(this.master);
+      s.start(t, Math.random()); s.stop(t + d + 0.3); lfo.start(t); lfo.stop(t + d + 0.3);
+    },
     lap() {
       const c = this.ctx; if (!c) return;
       for (let i = 0; i < 7; i++) {
