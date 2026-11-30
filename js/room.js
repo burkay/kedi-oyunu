@@ -1,4 +1,4 @@
-// Daire: fotoğraftaki salon + mutfak tezgâhı + pencere önü köşe.
+// Daire: salon + mutfak tezgâhı + pencere önü köşe (1. foto), gri mutfak + giriş + koridor ağzı (2. foto).
 // Birimler metre. x: sağa (TV duvarı +x), z: ileri (yuvarlak cumba penceresi +z), y: yukarı.
 // Kamera başlangıçta odanın arkasından (z = -3) pencereye doğru bakar, fotoğraftaki açı gibi.
 (function () {
@@ -90,6 +90,24 @@
       bottle: mat('m_bottle', '#cfe6f3', { alpha: 0.55, spec: 0.8, power: 96 }),
       blueCap: mat('m_cap', '#2156b8', { spec: 0.3 }),
       mug: mat('m_mug', '#f3efe7', { spec: 0.3 }),
+      // 2. foto: gri parlak mutfak, beyaz tezgâh, mavi cam panel, inox
+      kGrey: mat('m_kgrey', '#b4b7ba', { spec: 0.55, power: 80 }),
+      kGrey2: mat('m_kgrey2', '#a7aaad', { spec: 0.55, power: 80 }),
+      kTop: mat('m_ktop', '#f2f2f0', { spec: 0.35, power: 64 }),
+      splash: mat('m_splash', '#4d7385', { spec: 0.9, power: 128 }),
+      steel: mat('m_steel', '#c3c6c9', { spec: 0.8, power: 96 }),
+      hob: mat('m_hob', '#141517', { spec: 0.9, power: 128 }),
+      doorGrey: mat('m_doorg', '#8e9297', { spec: 0.1 }),
+      jamb: mat('m_jamb', '#a5a9ad', { spec: 0.1 }),
+      wallDim: mat('m_walldim', '#a9a49c'),
+      mirror: mat('m_mirror', '#59636a', { spec: 0.9, power: 128 }),
+      orange: mat('m_orange', '#f08a1c', { spec: 0.25 }),
+      slipper: mat('m_slipper', '#f2a43a'),
+      oil: mat('m_oil', '#d9a521', { alpha: 0.75, spec: 0.8, power: 96 }),
+      glassCl: mat('m_glasscl', '#e4eef2', { alpha: 0.35, spec: 0.9, power: 128 }),
+      redBottle: mat('m_redb', '#c8232c', { spec: 0.45, power: 64 }),
+      magnet1: mat('m_mag1', '#d8453a'), magnet2: mat('m_mag2', '#3a6fd8'), magnet3: mat('m_mag3', '#f2c230'),
+      woodBowl: mat('m_bowl', '#b98a52', { spec: 0.15 }),
     };
 
     // ---------- yardımcılar ----------
@@ -162,9 +180,9 @@
     const CAM = { cam: true }; // kamerayı durduran büyük mobilyalar
 
     // ---------- duvarlar ----------
-    function wallBox(ax, az, bx, bz, y0, y1, th) {
+    function wallBox(ax, az, bx, bz, y0, y1, th, mt) {
       const g = along(ax, az, bx, bz);
-      return obox('wall', (ax + bx) / 2 - g.nx * th / 2, (az + bz) / 2 - g.nz * th / 2, y0, y1, g.L, th, g.rot, M.wall, { cam: true });
+      return obox('wall', (ax + bx) / 2 - g.nx * th / 2, (az + bz) / 2 - g.nz * th / 2, y0, y1, g.L, th, g.rot, mt || M.wall, { cam: true });
     }
     function windowPiece(ax, az, bx, bz, o) {
       o = o || {};
@@ -179,7 +197,8 @@
       wallBox(ax, az, bx, bz, WIN_TOP, H, 0.2);
     }
     // Duvar çizgisi: çarpışma parçası + görsel duvar, isteğe bağlı pencereler [f0, f1, ayarlar]
-    function wallLine(ax, az, bx, bz, wins) {
+    // Yön kuralı: içerisi çizginin solunda kalır (sol normal = (-dz, dx)).
+    function wallLine(ax, az, bx, bz, wins, mt) {
       world.addSeg(ax, az, bx, bz);
       const P = f => [ax + (bx - ax) * f, az + (bz - az) * f];
       let cur = 0;
@@ -188,7 +207,7 @@
         const a = P(w[0]), b = P(w[1]); windowPiece(a[0], a[1], b[0], b[1], w[2]);
         cur = w[1];
       });
-      if (cur < 1) { const a = P(cur), b = P(1); wallBox(a[0], a[1], b[0], b[1], 0, H, 0.2); }
+      if (cur < 1) { const a = P(cur), b = P(1); wallBox(a[0], a[1], b[0], b[1], 0, H, 0.2, mt); }
     }
 
     // Yuvarlak cumba: (3.4, 2.2) -> (-0.4, 2.2), en derin noktası z = 3.2
@@ -203,11 +222,17 @@
       [[-4.6, 1.6], [-2.4, 1.6], [-2.4, 2.6], [-4.6, 2.6]],
       [[-0.4, 1.6], [3.4, 1.6], [3.4, 2.2], [-0.4, 2.2]],
       arcPts,
+      [[-0.9, -5.0], [0.0, -5.0], [0.0, -3.5], [-0.9, -3.5]], // koridor ağzı (yatak odalarına)
     ];
     reg(polyMesh('floor', polys, 0, false, M.floor, 1.44), { cast: false });
     reg(polyMesh('ceiling', polys, H, true, M.ceil, 1), { cam: true });
 
-    wallLine(-4.6, -3.5, 3.4, -3.5);  // arka duvar (kapı)
+    // Arka duvar: giriş kapısı, aynalı dolap ve koridor ağzı (x -0.9..0 arası açık)
+    wallLine(-4.6, -3.5, -0.9, -3.5);
+    wallLine(0.0, -3.5, 3.4, -3.5);
+    wallLine(-0.9, -3.5, -0.9, -5.0, null, M.wallDim);
+    wallLine(-0.9, -5.0, 0.0, -5.0, null, M.wallDim);
+    wallLine(0.0, -5.0, 0.0, -3.5, null, M.wallDim);
     wallLine(3.4, -3.5, 3.4, 2.2);    // TV duvarı
     for (let i = 0; i < NS; i++) {
       const a = arcPts[i], b = arcPts[i + 1];
@@ -249,13 +274,93 @@
     // Kalorifer (pencerenin solunda, dikey)
     box('radiator', -0.4, 0.3, 1.8, -0.32, 1.75, 2.05, M.radiator);
 
-    // Kapı (arka duvar)
-    box('door', -3.9, 0, -3.5, -3.0, 2.1, -3.465, M.door);
-    box('doorTrimL', -3.97, 0, -3.5, -3.9, 2.17, -3.48, M.frame);
-    box('doorTrimR', -3.0, 0, -3.5, -2.93, 2.17, -3.48, M.frame);
-    box('doorTrimT', -3.97, 2.1, -3.5, -2.93, 2.17, -3.48, M.frame);
-    box('handle', -3.12, 1.0, -3.465, -3.02, 1.02, -3.43, M.metal);
-    box('switch', -2.75, 1.08, -3.5, -2.67, 1.16, -3.49, M.frame);
+    // ---------- Giriş (2. foto): gri dış kapı, aynalı gömme dolap, koridor ağzı ----------
+    box('door', -3.85, 0, -3.5, -2.95, 2.15, -3.46, M.doorGrey);
+    box('doorTrimL', -3.92, 0, -3.5, -3.85, 2.22, -3.47, M.jamb);
+    box('doorTrimR', -2.95, 0, -3.5, -2.88, 2.22, -3.47, M.jamb);
+    box('doorTrimT', -3.92, 2.15, -3.5, -2.88, 2.22, -3.47, M.jamb);
+    box('handle', -3.08, 1.0, -3.46, -2.98, 1.02, -3.42, M.metal);
+    box('lockPlate', -3.07, 0.92, -3.46, -3.03, 1.1, -3.455, M.metal);
+    disc('peephole', 0.012, -3.4, 1.52, -3.458, Math.PI, M.black, { cast: false });
+    // Aynalı sürgülü dolap (iki kanat). Yüksek kalitede gerçek yansıma (main.js), düşükte koyu parlak.
+    box('wardFrame', -2.8, 0, -3.5, -1.3, 2.4, -3.47, M.jamb);
+    const mirror = plane('mirror', 1.42, 2.3, -2.05, 1.19, -3.466, Math.PI, M.mirror, { cast: false });
+    box('wardSeam', -2.065, 0.04, -3.47, -2.035, 2.36, -3.455, M.jamb);
+    box('wardRail', -2.8, 0, -3.47, -1.3, 0.04, -3.44, M.jamb);
+    // Anahtar paneli ve termostat
+    box('switch', -1.17, 0.95, -3.5, -1.09, 1.4, -3.49, M.frame);
+    box('thermo', 0.55, 1.4, -3.5, 0.67, 1.52, -3.485, M.frame);
+    // Koridor ağzı: gri kasa, içeri açılmış kapı, sonunda kapalı kapı (ileride yatak odaları)
+    box('corTrimL', -0.97, 0, -3.52, -0.9, 2.17, -3.45, M.jamb);
+    box('corTrimR', 0.0, 0, -3.52, 0.07, 2.17, -3.45, M.jamb);
+    box('corTrimT', -0.97, 2.1, -3.52, 0.07, 2.17, -3.45, M.jamb);
+    box('corDoorOpen', -0.89, 0, -4.35, -0.85, 2.1, -3.55, M.doorGrey, { collide: true, jump: false });
+    box('corDoorEnd', -0.75, 0, -4.995, -0.15, 2.05, -4.96, M.door);
+    box('corDoorEndH', -0.28, 0.98, -4.96, -0.2, 1.0, -4.93, M.metal);
+    box('corLintel', -0.9, 2.17, -3.6, 0.0, H, -3.4, M.wall, { cam: true });
+    // Yerde: turuncu terlikler, fener
+    ell('slipperL', -2.3, 0.02, -3.2, 0.11, 0.04, 0.27, M.slipper);
+    ell('slipperR', -2.15, 0.02, -3.18, 0.11, 0.04, 0.27, M.slipper);
+    box('lanternBase', 2.62, 0, -3.25, 2.8, 0.03, -3.07, M.black);
+    box('lanternBody', 2.64, 0.03, -3.23, 2.78, 0.36, -3.09, M.glass);
+    box('lanternTop', 2.6, 0.36, -3.27, 2.82, 0.4, -3.05, M.black);
+    col(2.62, 0, -3.25, 2.8, 0.4, -3.07, false, 'lantern');
+
+    // ---------- Gri mutfak (2. foto): sol duvar boyunca, girişten pencereye ----------
+    // Duvar çıkıntısı (kapı ile mutfak arası beyaz kolon)
+    box('pier', -4.6, 0, -3.5, -3.95, H, -3.15, M.wall, { cam: true });
+    col(-4.6, 0, -3.5, -3.95, H, -3.15, false, 'pier');
+    // Alt dolaplar + beyaz tezgâh
+    box('kPlinth', -4.55, 0, -3.15, -4.05, 0.1, -1.15, M.sbGrey);
+    box('kBody', -4.6, 0.1, -3.15, -4.02, 0.88, -1.15, M.kGrey, CAM);
+    box('kTop', -4.62, 0.88, -3.15, -3.98, 0.92, -1.15, M.kTop, CAM);
+    col(-4.62, 0, -3.15, -3.98, 0.92, -1.15, true, 'kitchen');
+    // Ankastre fırın (inox çerçeve, siyah cam, tutamak, havlu)
+    box('ovenFrame', -4.02, 0.12, -3.1, -3.995, 0.84, -2.55, M.steel);
+    box('ovenGlass', -3.996, 0.2, -3.04, -3.99, 0.62, -2.61, M.hob);
+    box('ovenPanel', -3.996, 0.67, -3.06, -3.99, 0.8, -2.59, M.hob);
+    box('ovenHandle', -3.985, 0.63, -3.05, -3.965, 0.65, -2.6, M.steel);
+    box('towel', -3.97, 0.38, -2.98, -3.955, 0.64, -2.8, M.paper);
+    [-2.98, -2.67].forEach(z => { cyl('knob', -3.985, 0.72, z, 0.035, 0.02, M.steel, { tess: 10 }).rotation.z = Math.PI / 2; });
+    // Bulaşık makinesi ve evye dolabı kapakları
+    box('dwPanel', -4.02, 0.12, -2.53, -3.99, 0.86, -1.97, M.kGrey2);
+    box('sinkPanel', -4.02, 0.12, -1.95, -3.99, 0.86, -1.17, M.kGrey2);
+    // Ocak ve üstündeki çaydanlık
+    box('hob', -4.5, 0.92, -3.05, -4.06, 0.926, -2.5, M.hob);
+    cyl('kettle2', -4.3, 0.926, -2.84, 0.2, 0.17, M.steel, { dt: 0.12, collide: true, jump: false });
+    cyl('kettleLid', -4.3, 1.096, -2.84, 0.06, 0.03, M.black);
+    box('kettleHandle', -4.31, 1.11, -2.92, -4.29, 1.16, -2.76, M.black);
+    // Köşede kaşıklık
+    cyl('uHolder', -4.5, 0.92, -3.06, 0.1, 0.16, M.woodBowl, { collide: true, jump: false });
+    for (let i = 0; i < 5; i++) cyl('utensil', -4.52 + (i % 3) * 0.02, 1.0, -3.08 + (i % 2) * 0.03, 0.012, 0.26, i % 2 ? M.black : M.steel, { tess: 6 });
+    // Meyve kâsesi (portakallar), French press, kavanoz
+    cyl('bowl', -4.32, 0.92, -2.3, 0.26, 0.07, M.woodBowl, { db: 0.14, collide: true, jump: false });
+    [[-4.36, -2.33], [-4.27, -2.27], [-4.31, -2.24]].forEach(p => ell('orange', p[0], 1.0, p[1], 0.07, 0.07, 0.07, M.orange));
+    cyl('press', -4.48, 0.92, -2.05, 0.09, 0.2, M.glassCl, { collide: true, jump: false });
+    cyl('pressLid', -4.48, 1.12, -2.05, 0.095, 0.02, M.steel);
+    cyl('jar1', -4.5, 0.92, -1.92, 0.08, 0.14, M.glassCl);
+    // Evye ve kuğu boyunlu batarya
+    box('sink', -4.48, 0.921, -1.85, -4.12, 0.925, -1.38, M.steel);
+    box('sinkIn', -4.45, 0.923, -1.82, -4.15, 0.927, -1.41, M.screen);
+    cyl('faucetStem', -4.53, 0.92, -1.62, 0.035, 0.38, M.steel, { collide: true, jump: false });
+    cyl('faucetArm', -4.43, 1.28, -1.62, 0.03, 0.2, M.steel).rotation.z = Math.PI / 2;
+    cyl('faucetSpout', -4.34, 1.2, -1.62, 0.028, 0.1, M.steel);
+    cyl('soap', -4.53, 0.92, -1.3, 0.06, 0.15, M.cardboard, { collide: true, jump: false });
+    // Mavi cam panel, priz, üst dolaplar
+    box('splash', -4.6, 0.92, -3.15, -4.585, 1.6, -1.15, M.splash, { cast: false });
+    box('socket', -4.585, 1.3, -2.45, -4.58, 1.38, -2.3, M.frame);
+    box('uppers', -4.6, 1.6, -3.15, -4.27, 2.62, -1.15, M.kGrey, CAM);
+    box('soffit', -4.6, 2.62, -3.15, -4.2, H, -1.15, M.wall);
+    [-2.48, -1.82].forEach(z => box('upSeam', -4.272, 1.6, z - 0.006, -4.268, 2.62, z + 0.006, M.jamb));
+    // Buzdolabı (inox, alt dondurucu, mıknatıslar). Üstü zıplanabilir.
+    box('fridge', -4.6, 0, -1.15, -3.92, 1.85, -0.45, M.steel, { cam: true });
+    box('fridgeSeam', -3.92, 1.1, -1.14, -3.915, 1.115, -0.46, M.black);
+    box('fridgeH1', -3.915, 1.2, -1.08, -3.895, 1.65, -1.05, M.steel);
+    box('fridgeH2', -3.915, 0.7, -1.08, -3.895, 1.0, -1.05, M.steel);
+    [[1.55, -0.6, 'magnet1'], [1.45, -0.75, 'magnet2'], [1.32, -0.62, 'magnet3'], [1.7, -0.85, 'magnet3'], [1.25, -0.9, 'magnet1'],
+     [1.62, -0.72, 'paper'], [1.38, -0.88, 'paper'], [0.85, -0.7, 'magnet2']]
+      .forEach(m => box('magnet', -3.918, m[0], m[1] - 0.03, -3.912, m[0] + 0.06, m[1] + 0.03, M[m[2]], { cast: false }));
+    col(-4.6, 0, -1.15, -3.92, 1.85, -0.45, true, 'fridge');
 
     // ---------- Kanepe (açık gri) + koyu gri şezlong ----------
     box('sofaBase', -0.1, 0.1, 1.1, 1.9, 0.32, 1.97, M.sofa, CAM);
@@ -293,7 +398,7 @@
 
     // Halılar
     box('rugCream', 0.55, 0, -1.8, 2.95, 0.008, 1.2, M.rugCream, { cast: false });
-    obox('rugGrey', -1.5, -2.45, 0, 0.008, 2.6, 1.7, 0.35, M.rugGrey, { cast: false });
+    box('rugGrey', -3.45, 0, -3.1, -1.85, 0.008, -0.75, M.rugGrey, { cast: false }); // mutfağın önünde (2. foto)
 
     // Ahşap tabure
     cyl('stoolTop', 2.2, 0.42, 2.6, 0.36, 0.03, M.oak, { collide: true });
@@ -428,7 +533,8 @@
       pushables.push({
         name, kind, node, meshes, r: dims.r, half, lieHalf: dims.lie != null ? dims.lie : dims.r,
         vx: 0, vy: 0, vz: 0, grounded: true, sleep: true, upright: kind === 'cyl', counted: false,
-        spin: 0, knocked: false, fallTop: y0, clink: !!dims.clink, homeY: y0
+        spin: 0, knocked: false, fallTop: y0, clink: !!dims.clink, homeY: y0,
+        task: dims.task || 'Yere düşür: ' + name, msg: dims.msg || `Tak! ${name} yerde.`, floorItem: y0 < 0.01
       });
     }
     pushable('Su şişesi', 'cyl', 1.33, 0.45, 0.78, { r: 0.036, h: 0.27, clink: true }, () => [
@@ -453,6 +559,19 @@
     pushable('Oyuncak figür', 'cyl', 3.2, 0.6, -2.05, { r: 0.03, h: 0.1 }, () => [
       C('figBody', 0.05, 0.06, -0.02, M.red), Sp('figHead', 0.045, 0, 0.028, 0, M.skin), C('figHat', 0.05, 0.012, 0.045, M.red)]);
 
+    // Mutfak ve giriş (2. foto)
+    pushable('Zeytinyağı', 'cyl', -4.36, 0.92, -3.03, { r: 0.035, h: 0.24, clink: true }, () => [
+      C('oilBody', 0.065, 0.18, -0.03, M.oil), C('oilNeck', 0.025, 0.05, 0.085, M.oil, { db: 0.06 }), C('oilCap', 0.028, 0.02, 0.11, M.black)]);
+    pushable('Portakal', 'cyl', -4.12, 0.92, -2.18, { r: 0.037, h: 0.074, lie: 0.037 }, () => [Sp('orangeP', 0.074, 0, 0, 0, M.orange)]);
+    pushable('Su bardağı', 'cyl', -4.2, 0.92, -1.98, { r: 0.035, h: 0.1, clink: true }, () => [C('tumbler', 0.07, 0.1, 0, M.glassCl, { db: 0.06 })]);
+    pushable('Şarap kadehi', 'cyl', -4.2, 0.92, -1.3, { r: 0.04, h: 0.2, clink: true }, () => [
+      C('wgFoot', 0.065, 0.006, -0.097, M.glassCl), C('wgStem', 0.008, 0.09, -0.05, M.glassCl), C('wgBowl', 0.08, 0.1, 0.05, M.glassCl, { db: 0.05 })]);
+    pushable('Kırmızı matara', 'cyl', 0.3, 0, -3.3, { r: 0.04, h: 0.26, clink: true, task: 'Devir: Kırmızı matara', msg: 'Tangır! Matara devrildi.' }, () => [
+      C('rbBody', 0.08, 0.2, -0.03, M.redBottle), C('rbNeck', 0.04, 0.04, 0.09, M.redBottle, { db: 0.075 }), C('rbCap', 0.042, 0.025, 0.12, M.steel)]);
+    pushable('Su bidonu', 'cyl', -3.72, 0, -0.62, { r: 0.09, h: 0.34, task: 'Devir: Su bidonu', msg: 'Güm! Su bidonu devrildi.' }, () => [
+      C('jugBody', 0.18, 0.27, -0.035, M.bottle), C('jugLabel', 0.182, 0.07, -0.05, M.blueCap), C('jugNeck', 0.05, 0.05, 0.12, M.bottle, { db: 0.12 }),
+      C('jugCap', 0.055, 0.025, 0.155, M.orange)]);
+
     // ---------- Statik parçaları malzemeye göre birleştir (daha az çizim çağrısı) ----------
     const groups = new Map();
     statics.forEach(s => {
@@ -469,6 +588,6 @@
       merged.push({ mesh, cast: list[0].cast });
     });
 
-    return { statics: merged, pushables, fountain: { x: -2.65, z: 0.55 }, sky };
+    return { statics: merged, pushables, fountain: { x: -2.65, z: 0.55 }, sky, mirror: { mesh: mirror, mat: M.mirror, z: -3.466, x0: -2.76, x1: -1.34 } };
   };
 })();

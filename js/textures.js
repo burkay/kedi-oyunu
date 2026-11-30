@@ -273,6 +273,22 @@
     }
   };
 
+  // Sele'nin gözü: amber iris (merkezde sarı, kenarda koyu halka), dikey yarık göz bebeği, ışık noktası
+  D.catEye = function (ctx, w, h) {
+    const cx = w / 2, cy = h / 2, r = w / 2;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, '#f7d65a'); g.addColorStop(0.45, '#e9b231'); g.addColorStop(0.82, '#c7871c'); g.addColorStop(0.93, '#5a3a0c'); g.addColorStop(1, '#1a1206');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    const R = KG.rng(11);
+    for (let i = 0; i < 90; i++) { // iris lifleri
+      const a = R() * Math.PI * 2, r0 = r * (0.15 + R() * 0.2), r1 = r * (0.6 + R() * 0.3);
+      ctx.strokeStyle = R() < 0.5 ? 'rgba(120,70,10,0.25)' : 'rgba(255,230,140,0.2)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
+    }
+    ctx.fillStyle = '#050403'; ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.075, h * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(cx - w * 0.16, cy - h * 0.2, w * 0.06, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+  };
+
   // Kedinin altındaki yumuşak gölge
   D.blob = function (ctx, w, h) {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);

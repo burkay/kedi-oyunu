@@ -1,6 +1,6 @@
 # Kedi Oyunu (çalışma adı)
 
-3. şahıs kedi keşif oyunu (Stray türünden ilham alıyor ama özgün). Oyuncu Sele: kullanıcının kendi kedisi, amber gözlü siyah bir kedi (göğsünde küçük beyaz leke); kullanıcının
+3. şahıs kedi keşif oyunu (Stray türünden ilham alıyor ama özgün). Oyuncu Sele: kullanıcının kendi kedisi, ince yapılı dişi siyah kedi (amber gözler, dikey yarık göz bebeği, büyük kulaklar, göğüste küçük beyaz tutam); kullanıcının
 kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC tarayıcı + iOS/Android tarayıcı.
 
 ## Teknoloji
@@ -24,7 +24,11 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - `js/textures.js`: `KG.rng`, `KG.canvasTex`, `KG.draw.*` (parke, kumaş, manzara, tablolar, `furBlack` = Sele'nin kürkü; `tabby` artık kullanılmıyor).
 - `js/physics.js`: `KG.World`, `KG.CatController`, akıllı zıplama (`KG.findJumpTarget`), devrilen eşyalar.
 - `js/room.js`: `KG.buildApartment`: daire geometrisi, çarpışma kutuları, eşyalar; sonunda statik parçaları malzemeye göre birleştirir.
-- `js/cat.js`: `KG.createCat`: basit şekillerden kedi ve kodla animasyon (yürüme, koşma, zıplama, oturma, pati, su içme).
+  - 1. foto: salon, cumba, beyaz/meşe tezgâh (z 0.95..1.6), pencere önü köşe. 2. foto: gri mutfak sol duvarda (x -4.6..-3.98, z -3.15..-0.45; buzdolabı üstü 1.85),
+    arka duvarda giriş kapısı (x -3.85..-2.95), aynalı dolap (x -2.8..-1.3), koridor ağzı (x -0.9..0, z -3.5..-5, sonu kapalı kapı: ileride yatak odaları).
+  - `pushable(ad, tür, x, y0, z, { r, h, clink, task, msg }, build)`: `task` görev listesindeki yazı (varsayılan "Yere düşür: ad"), `msg` tamamlanınca çıkan mesaj. Yerdeki eşyalar (y0 = 0) "Devir: …".
+  - Ayna (`apt.mirror`): yüksek kalitede `MirrorTexture` (main.js `setupMirror`), yalnızca kedi 4.5 m yakındayken güncellenir.
+- `js/cat.js`: `KG.createCat`: basit şekillerden Sele ve kodla animasyon (yürüme, koşma, zıplama, oturma, 9 sn sonra somun gibi yatma, pati, su içme, miyavlarken ağız açma, göz kırpma, kulak seğirmesi). Kürk: `KG.draw.furBlack` + fresnel kenar parıltısı; göz: `KG.draw.catEye`.
 - `js/controls.js`: klavye/fare + yüzen joystick ve butonlar.
 - `js/camera.js`: takip kamerası; `metadata.camBlock` olan parçalara çarpınca yaklaşır.
 - `js/main.js`: motor, ışıklar, gölgeler, kalite, oyun döngüsü, görevler.
@@ -39,7 +43,7 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Akıllı zıplama yalnızca en az 0.16 m genişliğindeki ve üstünde 0.3 m boşluk olan yüzeylere hedef verir.
 - Pati (`KG.catSwat`): itme yolu duvar/eşya ile kapalıysa yakın açıları dener; hepsi kapalıysa eşyayı kediye doğru çeker (`pullT` süresince `catPush` onu geri itmez). Eşyalar dar boşluklara (ör. kahve makinesi ile duvar arası) sıkışıp görevi kilitlemesin diye.
 - Eşyalar duvar çizgisini tek karede geçemez (`updatePushables` içinde `lineBlocked` kontrolü). Yeni eşya koyarken duvara ~5 cm'den yakın koyma.
-- Sele'nin kürkü tam siyah değil (#1f1b1c) ve hafif parlak (specular 0.16): tam siyah koyu zeminde düz siluete döner.
+- Sele'nin kürkü tam siyah değil (#1f1b1c), hafif parlak ve kenarlarda fresnel parıltılı: tam siyah koyu zeminde düz siluete döner.
 - Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
 
 ## Mobil kuralları

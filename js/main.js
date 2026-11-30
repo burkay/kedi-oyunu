@@ -33,7 +33,7 @@
   fill2.intensity = 0.3; fill2.range = 5; fill2.diffuse = new BABYLON.Color3(0.9, 0.93, 1); fill2.specular = BABYLON.Color3.Black();
 
   // ---------- Kedi: Sele ----------
-  const catVis = KG.createCat(scene, KG.canvasTex(scene, 't_furBlack', 128, 128, KG.draw.furBlack));
+  const catVis = KG.createCat(scene, KG.canvasTex(scene, 't_furBlack', 256, 256, KG.draw.furBlack));
   const cat = new KG.CatController(world, 0.45, -1.3);
   cat.yaw = 0.25;
 
@@ -71,9 +71,32 @@
   const dpr = window.devicePixelRatio || 1;
   let resMax = Math.min(dpr, 2), res = resMax; // render çözünürlüğü = CSS piksel × res
   function applyRes() { engine.setHardwareScalingLevel(1 / res); }
+  // Ayna: yüksek kalitede gerçek yansıma (yalnızca kedi yakındayken güncellenir), düşükte koyu parlak yüzey.
+  let mirrorTex = null, mirrorLive = -1;
+  function setupMirror() {
+    const mr = apt.mirror;
+    if (high && !mirrorTex) {
+      mirrorTex = new BABYLON.MirrorTexture('mirrorTex', isTouch ? 512 : 1024, scene, true);
+      mirrorTex.mirrorPlane = BABYLON.Plane.FromPositionAndNormal(new BABYLON.Vector3(0, 0, mr.z), new BABYLON.Vector3(0, 0, -1));
+      const keep = ['m_floor', 'm_wall', 'm_walldim', 'm_ceil', 'm_rugg', 'm_kgrey', 'm_kgrey2', 'm_ktop', 'm_steel', 'm_doorg', 'm_jamb', 'm_sbgrey', 'm_door', 'm_frame'];
+      mirrorTex.renderList = apt.statics.filter(s => keep.includes(s.mesh.material && s.mesh.material.name)).map(s => s.mesh)
+        .concat(catVis.meshes, apt.pushables.flatMap(p => p.meshes));
+      mirrorTex.level = 0.9;
+      mr.mat.diffuseColor = new BABYLON.Color3(0.05, 0.06, 0.065);
+    }
+    mr.mat.reflectionTexture = high ? mirrorTex : null;
+    if (!high) mr.mat.diffuseColor = BABYLON.Color3.FromHexString('#59636a');
+    mirrorLive = -1;
+  }
+  function updateMirror() {
+    if (!mirrorTex || !high) return;
+    const near = Math.hypot(cat.pos.x - (apt.mirror.x0 + apt.mirror.x1) / 2, cat.pos.z - apt.mirror.z) < 4.5 ? 1 : 0;
+    if (near !== mirrorLive) { mirrorLive = near; mirrorTex.refreshRate = near ? 1 : 0; }
+  }
   function applyQuality() {
     resMax = Math.min(dpr, high ? 2 : 1.5); res = resMax; applyRes();
     sun.shadowEnabled = high;
+    setupMirror();
     if (high && !pipeline) {
       pipeline = new BABYLON.DefaultRenderingPipeline('pp', true, scene, [rig.cam]);
       pipeline.fxaaEnabled = true;
@@ -91,10 +114,12 @@
   function toast(msg, sec) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = sec || 2; }
   // ---------- Görevler ----------
   // Her eşya bir görev + birkaç keşif görevi. Görev hapına basınca kalan/tamamlanan listesi açılır.
-  const tasks = apt.pushables.map(p => ({ key: p, text: 'Yere düşür: ' + p.name, done: false }))
+  const tasks = apt.pushables.map(p => ({ key: p, text: p.task, done: false }))
     .concat([
       { key: 'drink', text: 'Çeşmeden su iç', done: false },
       { key: 'tree', text: 'Kedi ağacının tepesine çık', done: false },
+      { key: 'fridge', text: 'Buzdolabının üstüne çık', done: false },
+      { key: 'mirror', text: 'Aynada kendine bak', done: false },
     ]);
   function renderTasks() {
     const n = tasks.filter(t => t.done).length;
@@ -124,8 +149,9 @@
   }, true);
 
   function onLand(p, fall, g) {
+    if (p.floorItem) fall = Math.max(fall, 0.35); // yerdeki eşya devrilince de ses çıksın
     if (fall > 0.08) { if (p.clink) KG.Audio.clink(Math.min(1, fall)); else KG.Audio.thud(Math.min(1, fall * 0.8)); }
-    if (g < 0.02 && !p.counted) { p.counted = true; completeTask(p, `Tak! ${p.name} yerde.`); }
+    if (g < 0.02 && !p.counted) { p.counted = true; completeTask(p, p.msg); }
   }
 
   function tryFullscreen() {
@@ -161,7 +187,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
 
   // ---------- Oyun döngüsü ----------
-  let fpsT = 0, resT = 0, resN = 0;
+  let fpsT = 0, resT = 0, resN = 0, mirrorT = 0;
   engine.runRenderLoop(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     input.poll();
@@ -180,7 +206,13 @@
         }
       }
     }
-    if (cat.grounded && !cat.jump && cat.pos.y > 1.3) completeTask('tree', 'Zirvedesin! Evi tepeden izliyorsun 🐾');
+    if (cat.grounded && !cat.jump && cat.pos.y > 1.3 && cat.pos.y < 1.6) completeTask('tree', 'Zirvedesin! Evi tepeden izliyorsun 🐾');
+    if (cat.grounded && !cat.jump && cat.pos.y > 1.8) completeTask('fridge', 'Buzdolabının üstü senin artık 👑');
+    // Ayna: önünde durup aynaya bakınca (yaklaşık 1 sn)
+    const mr = apt.mirror, facingMirror = Math.cos(cat.yaw) < -0.6;
+    if (cat.pos.y < 0.1 && cat.pos.z < mr.z + 1.1 && cat.pos.x > mr.x0 && cat.pos.x < mr.x1 && facingMirror && cat.speed < 0.4) mirrorT += dt; else mirrorT = 0;
+    if (mirrorT > 1) completeTask('mirror', 'Aynadaki bu güzel kedi de kim? 🪞');
+    updateMirror();
     KG.catPush(cat, apt.pushables);
     KG.updatePushables(world, apt.pushables, dt, onLand);
 
@@ -208,7 +240,7 @@
 
     rig.update(dt, cat, input);
     // Kamera kediye çok yaklaşınca kedi yarı saydam olsun, önü görünsün
-    const vis = KG.clamp((rig.cur - 0.28) / 0.35, 0.3, 1);
+    const vis = KG.clamp((rig.cur - 0.22) / 0.2, 0.3, 1);
     if (vis !== catVis.vis) { catVis.vis = vis; catVis.meshes.forEach(m => { m.visibility = vis; }); }
     input.consume();
     scene.render();
