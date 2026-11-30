@@ -120,8 +120,10 @@
       return m;
     }
     // min/max köşeleriyle eksen hizalı kutu. collide:true ise çarpışma kutusu da ekler.
+    const dbgBoxes = [];
     function box(n, x0, y0, z0, x1, y1, z1, mt, o) {
       o = o || {};
+      dbgBoxes.push([n, x0, y0, z0, x1, y1, z1, mt.name]);
       const m = BABYLON.MeshBuilder.CreateBox(n, { width: x1 - x0, height: y1 - y0, depth: z1 - z0 }, scene);
       m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       m.material = mt;
@@ -226,13 +228,18 @@
     ];
     reg(polyMesh('floor', polys, 0, false, M.floor, 1.44), { cast: false });
     reg(polyMesh('ceiling', polys, H, true, M.ceil, 1), { cam: true });
+    // Çatı levhası (içeriden görünmez, yalnızca gölge düşürür): tavanla duvar üstlerinin birleştiği
+    // kılcal aralıktan güneş sızıp duvarlarda ince beyaz çizgiler oluşturuyordu.
+    box('roof', -5.3, H + 0.02, -5.5, 4.0, H + 0.3, 3.7, M.wall);
 
     // Arka duvar: giriş kapısı, aynalı dolap ve koridor ağzı (x -0.9..0 arası açık)
     wallLine(-4.6, -3.5, -0.9, -3.5);
     wallLine(0.0, -3.5, 3.4, -3.5);
-    wallLine(-0.9, -3.5, -0.9, -5.0, null, M.wallDim);
+    // Koridor yan duvarları arka duvarın kalınlığının (0.2) arkasından başlar: uçları arka duvarla aynı
+    // düzlemde üst üste binerse iki yüzey titreşir (z-fighting). Çarpışma çizgileri yine -3.5'ten başlar.
+    world.addSeg(-0.9, -3.5, -0.9, -5.0); wallBox(-0.9, -3.7, -0.9, -5.0, 0, H, 0.2, M.wallDim);
     wallLine(-0.9, -5.0, 0.0, -5.0, null, M.wallDim);
-    wallLine(0.0, -5.0, 0.0, -3.5, null, M.wallDim);
+    world.addSeg(0.0, -5.0, 0.0, -3.5); wallBox(0.0, -5.0, 0.0, -3.7, 0, H, 0.2, M.wallDim);
     wallLine(3.4, -3.5, 3.4, 2.2);    // TV duvarı
     for (let i = 0; i < NS; i++) {
       const a = arcPts[i], b = arcPts[i + 1];
@@ -291,13 +298,13 @@
     box('switch', -1.17, 0.95, -3.5, -1.09, 1.4, -3.49, M.frame);
     box('thermo', 0.55, 1.4, -3.5, 0.67, 1.52, -3.485, M.frame);
     // Koridor ağzı: gri kasa, içeri açılmış kapı, sonunda kapalı kapı (ileride yatak odaları)
-    box('corTrimL', -0.97, 0, -3.52, -0.9, 2.17, -3.45, M.jamb);
-    box('corTrimR', 0.0, 0, -3.52, 0.07, 2.17, -3.45, M.jamb);
-    box('corTrimT', -0.97, 2.1, -3.52, 0.07, 2.17, -3.45, M.jamb);
-    box('corDoorOpen', -0.89, 0, -4.35, -0.85, 2.1, -3.55, M.doorGrey, { collide: true, jump: false });
+    box('corTrimL', -0.97, 0, -3.52, -0.885, 2.17, -3.45, M.jamb);
+    box('corTrimR', -0.015, 0, -3.52, 0.07, 2.17, -3.45, M.jamb);
+    box('corTrimT', -0.97, 2.085, -3.52, 0.07, 2.17, -3.45, M.jamb);
+    box('corDoorOpen', -0.89, 0, -4.35, -0.85, 2.165, -3.55, M.doorGrey, { collide: true, jump: false }); // üstü lentoya kadar: aradan ışık çizgisi sızmasın
     box('corDoorEnd', -0.75, 0, -4.995, -0.15, 2.05, -4.96, M.door);
     box('corDoorEndH', -0.28, 0.98, -4.96, -0.2, 1.0, -4.93, M.metal);
-    box('corLintel', -0.9, 2.17, -3.6, 0.0, H, -3.4, M.wall, { cam: true });
+    box('corLintel', -0.9, 2.17, -3.7, 0.0, H, -3.5, M.wall, { cam: true });
     // Yerde: turuncu terlikler, fener
     ell('slipperL', -2.3, 0.02, -3.2, 0.11, 0.04, 0.27, M.slipper);
     ell('slipperR', -2.15, 0.02, -3.18, 0.11, 0.04, 0.27, M.slipper);
@@ -589,6 +596,6 @@
       merged.push({ mesh, cast: list[0].cast });
     });
 
-    return { statics: merged, pushables, fountain: { x: -2.65, z: 0.55 }, sky, mirror: { mesh: mirror, mat: M.mirror, z: -3.466, x0: -2.76, x1: -1.34 } };
+    return { boxes: dbgBoxes, statics: merged, pushables, fountain: { x: -2.65, z: 0.55 }, sky, mirror: { mesh: mirror, mat: M.mirror, z: -3.466, x0: -2.76, x1: -1.34 } };
   };
 })();

@@ -52,6 +52,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Pati (`KG.catSwat`): itme yolu duvar/eşya ile kapalıysa yakın açıları dener; hepsi kapalıysa eşyayı kediye doğru çeker (`pullT` süresince `catPush` onu geri itmez). Eşyalar dar boşluklara (ör. kahve makinesi ile duvar arası) sıkışıp görevi kilitlemesin diye.
 - Eşyalar duvar çizgisini tek karede geçemez (`updatePushables` içinde `lineBlocked` kontrolü). Yeni eşya koyarken duvara ~5 cm'den yakın koyma.
 - Sele'nin kürkü tam siyah değil (#1a1615 + teller), hafif parlak ve kenarlarda fresnel parıltılı: tam siyah koyu zeminde düz siluete döner.
+- Farklı malzemeli iki yüzeyi aynı düzlemde üst üste bindirme: kamera dönünce titrer (z-fighting). Duvar eklerken uçları başka duvarın yüzüyle çakıştırma; kutular için konsolda `KG.game.apt.boxes` ile taranabilir.
+- Gölge düşüren parçalar arasında kılcal aralık bırakma (tavan/duvar birleşimi, kapı üstü): güneş sızar, duvarda ince beyaz çizgi olur. Çatı levhası (`roof`) bunun için var.
 - Karakterleri ayrı kürelerden kurma ("balon hayvan" görünümü, kullanıcı beğenmedi); meshkit ile tek parça kur.
 - Tarayıcı paneli gizliyken kare hızı 3-4 fps ölçülür (arka plan kısıtlaması); bu oyunun hızı değildir.
 - Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
