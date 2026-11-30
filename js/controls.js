@@ -18,19 +18,36 @@
     window.addEventListener('keyup', e => { keys[e.code] = false; });
     window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-    // Kamera: fareyle veya parmakla tuval üzerinde sürükleme
+    // Tarayıcı yakınlaştırmasını engelle. iOS Safari viewport'taki user-scalable=no'yu yok sayar:
+    // iki parmak (gesture*), çift dokunma ve çok parmaklı touchmove sayfayı büyütüyordu.
+    const stop = e => e.preventDefault();
+    for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, stop, { passive: false });
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+    let lastTap = 0;
+    document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTap < 350) e.preventDefault(); lastTap = n; }, { passive: false });
+    document.addEventListener('dblclick', stop, { passive: false });
+
+    // Kamera: fareyle veya parmakla tuval üzerinde sürükleme; tuvalde iki parmak = oyun içi yakınlaştırma
     const drags = new Map();
+    let pinch = 0;
+    const pinchDist = () => { const a = [...drags.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
     canvas.addEventListener('pointerdown', e => {
       drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+      if (drags.size === 2) pinch = pinchDist();
     });
     canvas.addEventListener('pointermove', e => {
       const d = drags.get(e.pointerId); if (!d) return;
+      if (drags.size >= 2) { // iki parmak: döndürme yok, sadece yakınlaş/uzaklaş
+        d.x = e.clientX; d.y = e.clientY;
+        const p = pinchDist(); s.zoom += (pinch - p) / 40; pinch = p; s.lastLook = performance.now();
+        return;
+      }
       const k = e.pointerType === 'mouse' ? 1 : 1.5;
       s.lookX += (e.clientX - d.x) * k; s.lookY += (e.clientY - d.y) * k;
       d.x = e.clientX; d.y = e.clientY; s.lastLook = performance.now();
     });
-    const up = e => drags.delete(e.pointerId);
+    const up = e => { drags.delete(e.pointerId); pinch = 0; };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('wheel', e => { s.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     canvas.addEventListener('contextmenu', e => e.preventDefault());

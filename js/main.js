@@ -167,6 +167,9 @@
     $('btnJump').classList.toggle('ready', !!(t && started));
 
     rig.update(dt, cat, input);
+    // Kamera kediye çok yaklaşınca kedi yarı saydam olsun, önü görünsün
+    const vis = KG.clamp((rig.cur - 0.28) / 0.35, 0.3, 1);
+    if (vis !== catVis.vis) { catVis.vis = vis; catVis.meshes.forEach(m => { m.visibility = vis; }); }
     input.consume();
     scene.render();
 

@@ -14,6 +14,7 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   `python -m http.server 8766 --bind 127.0.0.1 --directory C:\Users\burka\Desktop\kedi-oyunu`
 - Claude önizlemesi: `C:\.claude\launch.json` içindeki `kedi-oyunu` yapılandırması (port 8766).
 - Canlı sürüm: GitHub Pages, `main` dalının kökünden yayınlanır (`.nojekyll` var). `git push` sonrası ~1 dk içinde güncellenir.
+- Dosya değiştirince `index.html` içindeki tüm `?v=N` sürüm numaralarını bir artır; yoksa telefon/tarayıcı eski dosyayı önbellekten açar.
 - Telefonda test canlı sürümle yapılır; `localhost` yalnızca bu bilgisayarda açılır.
 - Hata ayıklama: konsolda `KG.game` (cat, world, scene, apt, rig, setQuality).
 
@@ -43,6 +44,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Işık sayısı en fazla 4 (StandardMaterial sınırı). Yeni ışık yerine mevcutları ayarla.
 - iOS: ses yalnızca dokunmayla başlar ("Başla" butonu); iPhone'da tam ekran API'si yok, ileride PWA ile çözülecek.
 - Dikey ekranda "Telefonu yan çevir" uyarısı CSS ile gösterilir.
+- iOS Safari `user-scalable=no`'yu yok sayar: yakınlaştırma `* { touch-action: none }` + `controls.js` içindeki gesture/çift dokunma engelleriyle kapatılır. Bunları kaldırma; hızlı Zıpla basışları sayfayı büyütüp butonları ekran dışına itiyordu.
+- Tuvalde iki parmak = oyun içi kamera yakınlaştırma; kamera yalnızca kedi ileri giderken arkasına döner.
 
 ## Yapma
 - Stray'in adını, karakterlerini, görsellerini ya da bölümlerini kopyalama; kendi kedimiz ve kendi hikâyemiz.
