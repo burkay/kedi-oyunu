@@ -84,12 +84,12 @@
     // Kulaklar: büyük, ince, içi pembemsi
     const ears = [];
     for (const s of [-1, 1]) {
-      const e = node('cEar', head, V(0.036 * s, 0.045, -0.004));
+      const e = node('cEar', head, V(0.032 * s, 0.026, -0.004)); // taban kafatasının içine gömülü: arada boşluk kalmasın
       e.rotation.z = -0.42 * s; e.rotation.y = -0.25 * s;
       const out = BABYLON.MeshBuilder.CreateCylinder('cEarO', { diameterTop: 0, diameterBottom: 0.072, height: 0.064, tessellation: 4 }, scene);
-      out.parent = e; out.position.y = 0.026; out.rotation.y = Math.PI / 4; out.scaling.z = 0.42; out.material = fur; out.isPickable = false; meshes.push(out);
+      out.parent = e; out.position.y = 0.03; out.rotation.y = Math.PI / 4; out.scaling.z = 0.42; out.material = fur; out.isPickable = false; meshes.push(out);
       const inn = BABYLON.MeshBuilder.CreateCylinder('cEarI', { diameterTop: 0, diameterBottom: 0.052, height: 0.05, tessellation: 4 }, scene);
-      inn.parent = e; inn.position.set(0, 0.022, 0.008); inn.rotation.y = Math.PI / 4; inn.scaling.z = 0.3; inn.material = earIn; inn.isPickable = false;
+      inn.parent = e; inn.position.set(0, 0.028, 0.008); inn.rotation.y = Math.PI / 4; inn.scaling.z = 0.3; inn.material = earIn; inn.isPickable = false;
       ears.push(e);
     }
     // Bıyıklar: yanaklardan 5'er uzun beyaz kıl + gözlerin üstünde 2'şer
@@ -99,7 +99,7 @@
         const a = V(0.022 * s, -0.028 + k * 0.002, 0.052), dy = (k - 2) * 0.018;
         lines.push([a, V(0.085 * s, -0.025 + dy * 0.6, 0.06), V(0.15 * s, -0.035 + dy, 0.035)]);
       }
-      for (let k = 0; k < 2; k++) lines.push([V(0.024 * s, 0.03, 0.04), V(0.06 * s, 0.06 + k * 0.012, 0.03 + k * 0.01)]);
+      for (let k = 0; k < 2; k++) lines.push([V(0.022 * s, 0.026, 0.042), V(0.055 * s, 0.04 + k * 0.008, 0.05 + k * 0.006)]);
     }
     const whisk = BABYLON.MeshBuilder.CreateLineSystem('cWhisk', { lines }, scene);
     whisk.color = new BABYLON.Color3(0.96, 0.96, 0.94); whisk.alpha = 0.75; whisk.parent = head; whisk.isPickable = false;
