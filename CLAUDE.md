@@ -1,6 +1,6 @@
 # Kedi Oyunu (çalışma adı)
 
-3. şahıs kedi keşif oyunu (Stray türünden ilham alıyor ama özgün). Oyuncu bir tekir kedi; kullanıcının
+3. şahıs kedi keşif oyunu (Stray türünden ilham alıyor ama özgün). Oyuncu Sele: kullanıcının kendi kedisi, amber gözlü siyah bir kedi (göğsünde küçük beyaz leke); kullanıcının
 kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC tarayıcı + iOS/Android tarayıcı.
 
 ## Teknoloji
@@ -13,13 +13,14 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Yerel sunucu gerekir (file:// ile açınca önizleme statik kalıyor):
   `python -m http.server 8766 --bind 127.0.0.1 --directory C:\Users\burka\Desktop\kedi-oyunu`
 - Claude önizlemesi: `C:\.claude\launch.json` içindeki `kedi-oyunu` yapılandırması (port 8766).
-- Telefonda test için sayfanın internetten (ör. GitHub Pages) ya da aynı ağdan sunulması gerekir.
+- Canlı sürüm: GitHub Pages, `main` dalının kökünden yayınlanır (`.nojekyll` var). `git push` sonrası ~1 dk içinde güncellenir.
+- Telefonda test canlı sürümle yapılır; `localhost` yalnızca bu bilgisayarda açılır.
 - Hata ayıklama: konsolda `KG.game` (cat, world, scene, apt, rig, setQuality).
 
 ## Dosyalar
 - `index.html`: HUD, başlangıç ekranı, dokunmatik butonlar, script sırası (sıra önemli).
 - `css/style.css`: arayüz; `body.touch` dokunmatik cihazda eklenir.
-- `js/textures.js`: `KG.rng`, `KG.canvasTex`, `KG.draw.*` (parke, kumaş, manzara, tablolar, tekir kürk…).
+- `js/textures.js`: `KG.rng`, `KG.canvasTex`, `KG.draw.*` (parke, kumaş, manzara, tablolar, `furBlack` = Sele'nin kürkü; `tabby` artık kullanılmıyor).
 - `js/physics.js`: `KG.World`, `KG.CatController`, akıllı zıplama (`KG.findJumpTarget`), devrilen eşyalar.
 - `js/room.js`: `KG.buildApartment`: daire geometrisi, çarpışma kutuları, eşyalar; sonunda statik parçaları malzemeye göre birleştirir.
 - `js/cat.js`: `KG.createCat`: basit şekillerden kedi ve kodla animasyon (yürüme, koşma, zıplama, oturma, pati, su içme).
@@ -34,7 +35,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - `cam:true` kamerayı durdurur (duvarlar ve büyük mobilyalar).
 - Kedi ölçüleri: yarıçap 0.15, boy 0.3, adım 0.12. Kedinin altından geçebileceği şeyler en az 0.3 yüksekte olmalı.
 - Akıllı zıplama yalnızca en az 0.16 m genişliğindeki ve üstünde 0.3 m boşluk olan yüzeylere hedef verir.
-- Çizgili kürk dokusu sadece gövde küresinde; başka kürelerde kutuplarda "hedef tahtası" deseni çıkar.
+- Sele'nin kürkü tam siyah değil (#1f1b1c) ve hafif parlak (specular 0.16): tam siyah koyu zeminde düz siluete döner.
+- Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
 
 ## Mobil kuralları
 - Telefon varsayılanı "Düşük" kalite: gölge ve post-process kapalı, çözünürlük çarpanı ≤ 1.5. PC: "Yüksek".

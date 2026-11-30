@@ -263,10 +263,20 @@
     }
   };
 
+  // Sele'nin siyah kürkü: tam siyah değil, kahve-siyah; açık kıl tüyleri şekli okunur kılar
+  D.furBlack = function (ctx, w, h) {
+    const R = KG.rng(8);
+    ctx.fillStyle = '#1f1b1c'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < w * h / 10; i++) {
+      ctx.fillStyle = R() < 0.6 ? 'rgba(0,0,0,0.15)' : 'rgba(110,98,96,0.08)';
+      ctx.fillRect(R() * w, R() * h, 1, 3);
+    }
+  };
+
   // Kedinin altındaki yumuşak gölge
   D.blob = function (ctx, w, h) {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.15)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   };
 })();

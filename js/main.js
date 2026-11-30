@@ -32,8 +32,8 @@
   const fill2 = new BABYLON.PointLight('fill2', new BABYLON.Vector3(-3.8, 1.4, 1.6), scene);
   fill2.intensity = 0.3; fill2.range = 5; fill2.diffuse = new BABYLON.Color3(0.9, 0.93, 1); fill2.specular = BABYLON.Color3.Black();
 
-  // ---------- Kedi ----------
-  const catVis = KG.createCat(scene, KG.canvasTex(scene, 't_tabby', 512, 256, KG.draw.tabby));
+  // ---------- Kedi: Sele ----------
+  const catVis = KG.createCat(scene, KG.canvasTex(scene, 't_furBlack', 128, 128, KG.draw.furBlack));
   const cat = new KG.CatController(world, 0.45, -1.3);
   cat.yaw = 0.25;
 
@@ -117,7 +117,7 @@
     $('start').classList.add('hidden');
     KG.Audio.init(); KG.Audio.resume();
     if (isTouch) tryFullscreen();
-    toast('Evi keşfet! Masadaki eşyaları yere düşür 😼', 3);
+    toast('Hadi Sele, evi keşfet! Masadaki eşyaları yere düşür 😼', 3);
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) KG.Audio.resume(); });
 
@@ -130,7 +130,7 @@
 
     cat.update(dt, input, rig.yaw);
     for (const e of cat.events) {
-      if (e === 'meow') { KG.Audio.meow(); toast('Miyav!', 1); }
+      if (e === 'meow') { KG.Audio.meow(); toast('Sele: Miyav!', 1); }
       else if (e === 'jump') KG.Audio.swish();
       else if (e === 'land') KG.Audio.pat();
       else if (e === 'swat') {
@@ -172,7 +172,7 @@
 
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
     fpsT -= dt;
-    if (fpsT <= 0) { fpsT = 0.5; $('fps').textContent = engine.getFps().toFixed(0) + ' fps'; }
+    if (fpsT <= 0) { fpsT = 0.5; { const f = engine.getFps(); $('fps').textContent = (isFinite(f) ? f.toFixed(0) : '–') + ' fps'; } }
   });
 
   window.addEventListener('resize', () => engine.resize());

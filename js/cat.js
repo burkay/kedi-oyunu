@@ -1,11 +1,11 @@
-// Tekir kedi: basit şekillerden (küre, kapsül, koni) yapılmış, kodla canlandırılmış model.
+// Sele: siyah kedi, amber gözlü, göğsünde küçük beyaz leke. Basit şekillerden (küre, kapsül, koni) yapılmış, kodla canlandırılmış model.
 // İleride Blender'dan gelen gerçek bir modelle değiştirilebilir; update() arayüzü aynı kalır.
 (function () {
   const KG = window.KG = window.KG || {};
   const V = (x, y, z) => new BABYLON.Vector3(x, y, z);
   const lerp = (a, b, t) => a + (b - a) * t;
 
-  KG.createCat = function (scene, tabbyTex) {
+  KG.createCat = function (scene, furTex) {
     function mat(n, hex, o) {
       o = o || {};
       const m = new BABYLON.StandardMaterial(n, scene);
@@ -17,15 +17,14 @@
       if (o.tex) m.diffuseTexture = o.tex;
       return m;
     }
-    // Çizgili doku sadece gövdede (kürenin kutupları göğüs/kalçanın içinde kalır),
-    // diğer parçalar düz kürk: yoksa kutuplarda "hedef tahtası" deseni çıkıyor.
-    const stripe = mat('catStripe', '#ffffff', { tex: tabbyTex });
-    const fur = mat('catFur', '#ffffff', { tex: KG.canvasTex(scene, 't_furPlain', 128, 128, KG.draw.furPlain) });
-    const furDark = mat('catFurDark', '#5a4c3f');
-    const whiteM = mat('catWhite', '#efe8dc');
-    const pinkM = mat('catPink', '#d68d93');
-    const eyeM = mat('catEye', '#b5c23a', { spec: 0.9, power: 128, emissive: '#2c3408' });
-    const darkM = mat('catDark', '#0d0d0d', { spec: 0.6, power: 96 });
+    // Siyah kürkte hafif parlaklık (specular) olmazsa kedi koyu zeminde düz bir siluete döner.
+    const fur = mat('catFur', '#ffffff', { tex: furTex, spec: 0.16, power: 18 });
+    fur.emissiveColor = new BABYLON.Color3(0.025, 0.022, 0.024);
+    const stripe = fur, furDark = fur;
+    const whiteM = mat('catWhite', '#e6e1da');
+    const pinkM = mat('catPink', '#3a2c2e', { spec: 0.3, power: 48 }); // burun ve kulak içi: koyu
+    const eyeM = mat('catEye', '#d9a52a', { spec: 0.9, power: 128, emissive: '#4a3206' });
+    const darkM = mat('catDark', '#0a0808', { spec: 0.6, power: 96 });
 
     const root = new BABYLON.TransformNode('cat', scene);
     // Pivot kalçada: oturunca gövde kalçanın etrafında döner
@@ -45,25 +44,21 @@
     body.rotation.x = Math.PI / 2;
     sph('cChest', pivot, P(0, 0.205, 0.12), V(0.16, 0.17, 0.17), fur);
     sph('cHips', pivot, P(0, 0.21, -0.12), V(0.165, 0.17, 0.17), fur);
-    sph('cChestW', pivot, P(0, 0.16, 0.175), V(0.1, 0.12, 0.07), whiteM);
+    sph('cChestW', pivot, P(0, 0.19, 0.19), V(0.026, 0.032, 0.022), whiteM, 8); // küçük beyaz leke
     sph('cNeck', pivot, P(0, 0.265, 0.18), V(0.1, 0.11, 0.1), fur);
 
     // Kafa
     const head = new BABYLON.TransformNode('cHead', scene);
     head.parent = pivot; head.position.copyFrom(P(0, 0.32, 0.225));
     sph('cSkull', head, V(0, 0, 0), V(0.13, 0.115, 0.12), fur, 16);
-    for (const s of [-1, 0, 1]) { // alında tekir çizgileri
-      const st = sph('cBrow', head, V(0.016 * s, 0.045, 0.03), V(0.008, 0.012, 0.045), furDark, 6);
-      st.rotation.x = -0.9;
-    }
     sph('cCheeks', head, V(0, -0.022, 0.018), V(0.135, 0.075, 0.1), fur);
-    sph('cMuzL', head, V(-0.014, -0.03, 0.055), V(0.04, 0.035, 0.035), whiteM);
-    sph('cMuzR', head, V(0.014, -0.03, 0.055), V(0.04, 0.035, 0.035), whiteM);
-    sph('cChin', head, V(0, -0.047, 0.045), V(0.03, 0.02, 0.025), whiteM);
+    sph('cMuzL', head, V(-0.014, -0.03, 0.055), V(0.04, 0.035, 0.035), fur);
+    sph('cMuzR', head, V(0.014, -0.03, 0.055), V(0.04, 0.035, 0.035), fur);
+    sph('cChin', head, V(0, -0.047, 0.045), V(0.03, 0.02, 0.025), fur);
     sph('cNose', head, V(0, -0.012, 0.072), V(0.018, 0.012, 0.012), pinkM);
     for (const s of [-1, 1]) {
-      sph('cEye', head, V(0.031 * s, 0.012, 0.05), V(0.03, 0.03, 0.022), eyeM);
-      sph('cPupil', head, V(0.031 * s, 0.012, 0.061), V(0.008, 0.024, 0.006), darkM, 8);
+      sph('cEye', head, V(0.031 * s, 0.012, 0.05), V(0.034, 0.034, 0.024), eyeM);
+      sph('cPupil', head, V(0.031 * s, 0.012, 0.061), V(0.014, 0.028, 0.006), darkM, 8);
       const ear = BABYLON.MeshBuilder.CreateCylinder('cEar', { diameterTop: 0, diameterBottom: 0.06, height: 0.065, tessellation: 4 }, scene);
       ear.parent = head; ear.position.set(0.042 * s, 0.058, -0.008); ear.rotation.z = -0.32 * s; ear.scaling.z = 0.5;
       ear.material = fur; ear.isPickable = false; meshes.push(ear);
@@ -82,7 +77,7 @@
       node.parent = pivot; node.position.copyFrom(P(x, 0.19, z));
       const cap = BABYLON.MeshBuilder.CreateCapsule(n + 'c', { radius: back ? 0.027 : 0.024, height: 0.2, tessellation: 8, subdivisions: 1 }, scene);
       cap.parent = node; cap.position.y = -0.09; cap.material = fur; cap.isPickable = false; meshes.push(cap);
-      sph(n + 'p', node, V(0, -0.183, 0.012), V(0.045, 0.028, 0.058), whiteM, 8);
+      sph(n + 'p', node, V(0, -0.183, 0.012), V(0.045, 0.028, 0.058), fur, 8);
       if (back) sph(n + 't', node, V(0, -0.02, -0.012), V(0.075, 0.12, 0.1), fur);
       return node;
     }
