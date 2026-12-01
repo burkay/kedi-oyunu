@@ -47,8 +47,8 @@
       hair: mat('h_hair', '#ffffff', { tex: KG.canvasTex(scene, 't_hair', 256, 256, D.hairDark), spec: 0.3, power: 28 }),
       eye: mat('h_eye', '#ffffff', { tex: KG.canvasTex(scene, 't_humanEye', 128, 128, D.humanEye), spec: 0.8, power: 200, emissive: '#2a2624' }),
       lash: mat('h_lash', '#1a100c'),
-      frame: mat('h_frame', '#f0e4c6', { spec: 0.7, power: 64, alpha: 0.85, emissive: '#3a3424' }),
-      lens: mat('h_lens', '#dfeaf0', { alpha: 0.1, spec: 0.9, power: 128, twoSided: true }),
+      frame: mat('h_frame', '#f3e7bf', { spec: 0.8, power: 80, alpha: 0.78, emissive: '#4a4228' }),
+      lens: mat('h_lens', '#e6eef2', { alpha: 0.07, spec: 1, power: 160, twoSided: true, emissive: '#aeb6ba' }),
       gold: mat('h_gold', '#d8b45a', { spec: 0.8, power: 64 }),
       glass: mat('h_glass', '#e4eef2', { alpha: 0.28, spec: 0.9, power: 128, twoSided: true }),
       wine: mat('h_wine', '#eda380', { alpha: 0.8, spec: 0.5, emissive: '#3a2014' }),
@@ -73,11 +73,11 @@
     const S0 = -0.07, S1 = 0.62, tv = s => (s - S0) / (S1 - S0);
     const nb = T(0.52);
     // [omurga boyunca s, yarı genişlik, ön yarıçap, arka yarıçap]
-    const tr = [[-0.07, 0.09, 0.05, 0.05], [-0.02, 0.165, 0.09, 0.095], [0.05, 0.175, 0.1, 0.1], [0.13, 0.155, 0.095, 0.09], [0.21, 0.135, 0.088, 0.082],
-      [0.29, 0.145, 0.1, 0.085], [0.355, 0.15, 0.122, 0.088], [0.41, 0.155, 0.1, 0.086], [0.455, 0.16, 0.078, 0.08], [0.49, 0.1, 0.06, 0.065], [0.52, 0.056, 0.05, 0.052]]
-      .map(r => ({ p: T(r[0]), rx: r[1], ryT: r[2], ryB: r[3], v: tv(r[0]) }));
-    tr.push({ p: [nb[0] - 0.012, nb[1] + 0.05, nb[2]], rx: 0.047, ry: 0.047, v: tv(0.57) });
-    tr.push({ p: [nb[0] - 0.03, nb[1] + 0.105, nb[2]], rx: 0.045, ry: 0.045, v: 1 });
+    const trRaw = [[-0.07, 0.09, 0.05, 0.05], [-0.02, 0.165, 0.09, 0.095], [0.05, 0.175, 0.1, 0.1], [0.13, 0.155, 0.095, 0.09], [0.21, 0.135, 0.088, 0.082],
+      [0.29, 0.145, 0.1, 0.085], [0.355, 0.15, 0.122, 0.088], [0.41, 0.155, 0.1, 0.086], [0.455, 0.172, 0.086, 0.085], [0.49, 0.112, 0.066, 0.068], [0.52, 0.061, 0.055, 0.057]];
+    const tr = trRaw.map(r => ({ p: T(r[0]), rx: r[1], ryT: r[2], ryB: r[3], v: tv(r[0]) }));
+    tr.push({ p: [nb[0] - 0.008, nb[1] + 0.035, nb[2]], rx: 0.053, ry: 0.052, v: tv(0.57) });
+    tr.push({ p: [nb[0] - 0.02, nb[1] + 0.075, nb[2]], rx: 0.05, ry: 0.05, v: 1 });
     build(k => k.loft(tr, { seg: 28, sub: 3, side: [0, 0, 1], u0: 0.5, u1: 1.5 }), 'basakTorso', M.torso);
 
     // Bacaklar: kanepe boyunca uzanmış, bilekler üst üste; ayak parmakları yukarı bakıyor
@@ -102,15 +102,35 @@
     const pc = T(0.33, -0.175);
     build(k => k.blob(d => [pc[0] + Sx * d.y * 0.27 + Fx * d.z * 0.09, pc[1] + Sy * d.y * 0.27 + Fy * d.z * 0.09, pc[2] + d.x * 0.29], { seg: 16, rows: 10 }), 'basakPillow', M.pillow);
 
-    // Kolye
-    const chain = BABYLON.MeshBuilder.CreateTorus('basakChain', { diameter: 0.125, thickness: 0.003, tessellation: 28 }, scene);
-    const cp = T(0.485, 0.012); chain.position.set(cp[0], cp[1], cp[2]); chain.rotation.z = 0.927 + 0.35; chain.material = M.gold; chain.isPickable = false; meshes.push(chain);
-    const sp = T(0.425, 0.1);
-    build(k => k.blob(d => [sp[0] + d.x * 0.004, sp[1] + d.y * 0.008, sp[2] + d.z * 0.008], { seg: 8, rows: 6 }), 'basakStar', M.gold);
+    // Kolyeler: göğüs yüzeyine yatan iki ince zincir (kısa olanın ucunda küçük altın boncuk, uzun olanda yassı madalyon)
+    const chestF = (sv, z) => { // gövde yüzeyinin F yönündeki yüksekliği (halkalar arası doğrusal)
+      let i = 0; while (i < trRaw.length - 2 && trRaw[i + 1][0] < sv) i++;
+      const a = trRaw[i], b = trRaw[i + 1], t = KG.clamp((sv - a[0]) / (b[0] - a[0]), 0, 1);
+      const hw = a[1] + (b[1] - a[1]) * t, rf = a[2] + (b[2] - a[2]) * t;
+      return rf * Math.sqrt(Math.max(0, 1 - (z / hw) ** 2));
+    };
+    const necklace = (name, sTop, zTop, drop, rad) => {
+      const path = [];
+      for (let i = 0; i <= 28; i++) {
+        const t = i / 14 - 1, z = zTop * Math.sin(t * Math.PI / 2), sv = sTop - drop * Math.cos(t * Math.PI / 2), q = T(sv, chestF(sv, z) + rad + 0.003, z);
+        path.push(V(q[0], q[1], q[2]));
+      }
+      const m = BABYLON.MeshBuilder.CreateTube(name, { path, radius: rad, tessellation: 6 }, scene);
+      m.material = M.gold; m.isPickable = false; meshes.push(m);
+      return T(sTop - drop - 0.006, chestF(sTop - drop - 0.006, 0) + 0.005, 0);
+    };
+    const sp = necklace('basakChain', 0.505, 0.058, 0.075, 0.0013);
+    build(k => k.blob(d => [sp[0] + d.x * 0.0045, sp[1] + d.y * 0.0045, sp[2] + d.z * 0.0045], { seg: 8, rows: 6 }), 'basakStar', M.gold);
+    const sp2 = necklace('basakChain2', 0.505, 0.066, 0.125, 0.0011);
+    build(k => k.blob(d => [sp2[0] + Fx * d.y * 0.002 + Sx * d.x * 0.008, sp2[1] + Fy * d.y * 0.002 + Sy * d.x * 0.008, sp2[2] + d.z * 0.008], { seg: 10, rows: 6 }), 'basakStar', M.gold);
+
+    // Başın arkasında ikinci yastık
+    const pc2 = T(0.6, -0.2);
+    build(k => k.blob(d => [pc2[0] + Sx * d.y * 0.15 + Fx * d.z * 0.085, pc2[1] + Sy * d.y * 0.15 + Fy * d.z * 0.085, pc2[2] + d.x * 0.22], { seg: 16, rows: 10 }), 'basakPillow2', M.pillow);
 
     // ---------- Kollar ----------
     const armRings = (a, b, list) => list.map(e => ({ p: mix(a, b, e[0]), rx: e[1], ry: e[1] }));
-    const UP = [[-0.1, 0.038], [0, 0.052], [0.3, 0.046], [0.7, 0.04], [1, 0.036]], FORE = [[0, 0.036], [0.2, 0.038], [0.6, 0.031], [1, 0.025]];
+    const UP = [[-0.12, 0.046], [0, 0.06], [0.3, 0.051], [0.7, 0.044], [1, 0.038]], FORE = [[0, 0.036], [0.2, 0.038], [0.6, 0.031], [1, 0.025]];
     // El: yerel +z parmak yönü, +y elin sırtı. curl: parmakların kıvrımı.
     function hand(k, curl, sgn) {
       k.blob(d => [d.x * 0.04, d.y * 0.014, 0.045 + d.z * 0.05], { seg: 12, rows: 8 });
@@ -139,7 +159,7 @@
       m.material = M.skin; m.isPickable = false; m.setParent(el); meshes.push(m);
       return el;
     }
-    const Rs = T(0.445, 0, -0.168), Ls = T(0.445, 0, 0.168);
+    const Rs = T(0.44, 0.004, -0.176), Ls = T(0.44, 0.004, 0.176);
     const Re = add(Rs, [0.06, -0.26, -0.05]), Rw = add(Re, [0.183, 0.146, -0.061]);
     const Le = add(Ls, [0.153, -0.229, 0.031]), Lw = [Pv[0] + 0.05, 0.69, 1.5];
     build(k => k.loft(armRings(Rs, Re, UP), { seg: 14, sub: 2 }), 'basakArmR', M.skin);
@@ -157,19 +177,21 @@
     lathe('basakGlass', [[0.034, 0], [0.033, 0.003], [0.006, 0.008], [0.004, 0.02], [0.004, 0.085], [0.012, 0.095], [0.036, 0.12], [0.044, 0.155], [0.041, 0.19], [0.034, 0.215]], M.glass);
     lathe('basakWine', [[0, 0.097], [0.011, 0.097], [0.034, 0.12], [0.04, 0.138], [0, 0.138]], M.wine);
 
-    // ---------- Kafa (boyun üstündeki düğümde; yerel +z yüzün baktığı yön) ----------
-    const Np = [nb[0] - 0.03, nb[1] + 0.095, nb[2]];
+    // ---------- Kafa (boyun üstündeki düğümde; yerel +z yüzün baktığı yön, +x onun sağı) ----------
+    const Np = [nb[0] - 0.02, nb[1] + 0.066, nb[2]];
     const head = node('basakHead', null, Np);
-    head.scaling.setAll(1.06);
-    const HC = [0, 0.082, 0.012], HA = 0.074, HB = 0.108, HCz = 0.092;
-    const hb = [
-      [[0, -0.1, 1], 0.017, 0.11], [[0, 0.1, 1], 0.006, 0.1],                     // burun ve burun kemeri
-      [[0.36, 0.1, 0.93], -0.006, 0.14], [[-0.36, 0.1, 0.93], -0.006, 0.14],     // göz çukurları
-      [[0.62, -0.12, 0.77], 0.004, 0.25], [[-0.62, -0.12, 0.77], 0.004, 0.25],   // elmacık kemikleri
-      [[0, -0.43, 0.9], 0.004, 0.13], [[0, -0.82, 0.57], 0.008, 0.25],            // dudak çıkıntısı, çene
+    head.scaling.setAll(1.14);
+    const HC = [0, 0.08, 0.014], HA = 0.077, HB = 0.1, HCz = 0.09;
+    const hb = [ // yumuşak hatlı, yuvarlak çeneli yüz
+      [[0, -0.12, 1], 0.016, 0.11], [[0, 0.08, 1], 0.006, 0.1],                   // burun ucu ve kemeri
+      [[0.36, 0.1, 0.93], -0.006, 0.15], [[-0.36, 0.1, 0.93], -0.006, 0.15],     // göz çukurları
+      [[0.55, -0.2, 0.8], 0.006, 0.28], [[-0.55, -0.2, 0.8], 0.006, 0.28],       // dolgun yanaklar
+      [[0.36, 0.3, 0.9], 0.002, 0.16], [[-0.36, 0.3, 0.9], 0.002, 0.16],         // kaş kemeri
+      [[0, -0.46, 0.89], 0.006, 0.13],                                             // dudaklar
+      [[0, -0.86, 0.5], 0.006, 0.3],                                               // yuvarlak çene
     ].map(b => [nrm(b[0]), b[1], b[2]]);
     function hsurf(d) {
-      const a = HA * (d[1] < 0 ? 1 - 0.28 * Math.pow(-d[1], 1.3) : 1), c = HCz * (d[2] > 0 ? 0.95 : 1);
+      const a = HA * (d[1] < 0 ? 1 - 0.17 * Math.pow(-d[1], 1.5) : 1), c = HCz * (d[2] > 0 ? 0.95 : 1);
       let r = 1 / Math.sqrt((d[0] / a) ** 2 + (d[1] / HB) ** 2 + (d[2] / c) ** 2);
       for (const b of hb) {
         const ang = Math.acos(KG.clamp(d[0] * b[0][0] + d[1] * b[0][1] + d[2] * b[0][2], -1, 1));
@@ -177,58 +199,110 @@
       }
       return [HC[0] + d[0] * r, HC[1] + d[1] * r, HC[2] + d[2] * r];
     }
-    build(k => k.blob(d => hsurf([d.x, d.y, d.z]), { seg: 36, rows: 24 }), 'basakSkull', M.face, head);
+    build(k => k.blob(d => hsurf([d.x, d.y, d.z]), { seg: 40, rows: 26 }), 'basakSkull', M.face, head);
 
-    // Saç: kısa küt kesim, yana taranmış kâkül. Yüz bölgesinde kafatasının içine çekilir (saç çizgisi oluşur).
+    // --- Saç: koyu kahve, omuz üstü, dağınık; taban kep + ayrı tutamlar (yana taranmış kâkül, yüzün iki yanında lüleler)
+    const hairR = d => 1 / Math.sqrt((d[0] / 0.086) ** 2 + (d[1] / 0.113) ** 2 + (d[2] / 0.101) ** 2);
+    const hp = (d, kf) => { const r = hairR(d) * kf; return [HC[0] + d[0] * r, HC[1] + 0.004 + d[1] * r, HC[2] - 0.004 + d[2] * r]; };
     build(k => k.blob(d => {
-      const r = 1 / Math.sqrt((d.x / 0.087) ** 2 + (d.y / 0.121) ** 2 + (d.z / 0.103) ** 2);
+      const r = hairR([d.x, d.y, d.z]);
       let x = d.x * r, y = d.y * r, z = d.z * r;
-      if (d.y < 0) { const side = sm(0.45, -0.1, d.z); y *= 1 + 0.3 * side; x *= 1 + 0.12 * side * -d.y; z *= 1 + 0.06 * side * -d.y; }
-      const phi = Math.atan2(Math.abs(d.x), d.z), phi0 = 1.0 + 0.3 * sm(-0.1, -0.5, d.y), line = 0.6 + 0.28 * d.x;
-      const cut = sm(phi0 + 0.12, phi0 - 0.08, phi) * sm(line + 0.08, line - 0.06, d.y);
-      const kk = 1 - 0.32 * cut;
-      z += 0.01 * sm(0.25, 0.6, d.y) * sm(0.2, 0.7, d.z); // kâkül kabarıklığı
-      return [HC[0] + x * kk, HC[1] + y * kk, HC[2] + z * kk];
-    }, { seg: 36, rows: 22 }), 'basakHair', M.hair, head);
+      if (d.y < 0) { const side = sm(0.4, -0.15, d.z); y *= 1 + 0.36 * side; x *= 1 + 0.1 * side * -d.y; z *= 1 + 0.08 * side * -d.y; }
+      // yüz açıklığı: alın çizgisi yüksek ve düz; geçiş dik (kenarı temiz olsun)
+      const phi = Math.atan2(Math.abs(d.x), d.z), phi0 = 0.95 + 0.35 * sm(-0.05, -0.5, d.y);
+      const cut = sm(phi0 + 0.05, phi0 - 0.05, phi) * sm(0.7, 0.62, d.y);
+      const kk = 1 - 0.34 * cut;
+      return [HC[0] + x * kk, HC[1] + 0.004 + y * kk, HC[2] - 0.004 + z * kk];
+    }, { seg: 56, rows: 36 }), 'basakHair', M.hair, head);
+    // tutam: yüzeye yatık şerit; pts: yön ve yükseklik çarpanı listesi [[yön, k], ...]
+    const lock = (pts, w, side) => build(k => k.loft(pts.map((p, i) => {
+      const f = i / (pts.length - 1);
+      return { p: hp(nrm(p[0]), p[1]), rx: w * (1 - 0.55 * f * f), ry: 0.0055 * (1 - 0.4 * f) };
+    }), { seg: 8, sub: 3, side }), 'basakLock', M.hair);
+    const R = KG.rng(77), jit = a => a + (R() - 0.5) * 0.06;
+    // kâkül: sol üstteki ayrımdan başlar, alnı çaprazlayıp sağ şakağa iner
+    for (let i = 0; i < 7; i++) {
+      const u = i / 6;
+      lock([[[-0.32 + 0.1 * u, 0.86, 0.36 - 0.1 * u], 0.99], [[jit(-0.12 + 0.3 * u), 0.74, 0.62 - 0.08 * u], 1.055],
+        [[jit(0.12 + 0.5 * u), 0.6 - 0.04 * u, 0.82 - 0.2 * u], 1.08], [[jit(0.34 + 0.6 * u), jit(0.46 - 0.2 * u), 0.88 - 0.42 * u], 1.05]], 0.02, [0.7, 0.7, 0]);
+    }
+    // ayrımın öbür yanı: sol şakağa doğru kısa tutamlar
+    for (let i = 0; i < 3; i++) {
+      const u = i / 2;
+      lock([[[-0.36, 0.84, 0.36], 0.99], [[jit(-0.55 - 0.1 * u), 0.66, 0.5 - 0.1 * u], 1.055], [[jit(-0.82 - 0.1 * u), jit(0.34), 0.5 - 0.2 * u], 1.05]], 0.02, [-0.7, 0.7, 0]);
+    }
+    // yüzün iki yanında çeneye inen lüleler (küt kesim, uçları hafif içe kıvrık)
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const az = 1.02 + i * 0.34, cx = Math.sin(az) * s, cz = Math.cos(az);
+      lock([[[cx * 0.75, 0.62, cz * 0.75], 1.03], [[jit(cx), 0.2, cz], 1.07], [[jit(cx), -0.3, jit(cz)], 1.1],
+        [[jit(cx * 0.95), -0.75, jit(cz * 0.95 + 0.05)], 1.3], [[cx * 0.8, -0.95, cz * 0.8 + 0.08], 1.42]], 0.024, [cz, 0, -cx]);
+    }
+    // tepede birkaç dağınık tutam
+    for (let i = 0; i < 4; i++) {
+      const a = R() * 6.28, b = 0.2 + R() * 0.3;
+      lock([[[Math.cos(a) * b * 0.3, 0.95, Math.sin(a) * b * 0.3], 0.99], [[Math.cos(a) * b, 0.85, Math.sin(a) * b], 1.045], [[Math.cos(a) * (b + 0.35), 0.62, Math.sin(a) * (b + 0.35)], 1.04]], 0.016, [-Math.sin(a), 0, Math.cos(a)]);
+    }
 
-    // Gözler: göz küresi + ten rengi üst/alt kapak + kapağın altından görünen koyu kirpik çizgisi
+    // --- Gözler: göz küresi + badem biçimli ten rengi kapak + üst kirpik çizgisi; kırpma için ayrı kapaklar
     const eyes = [];
     let glassZ = 0, eyeY = 0;
     for (const s of [-1, 1]) {
-      const ed = nrm([0.36 * s, 0.1, 0.93]), ef = nrm([0.12 * s, 0, 1]), p = hsurf(ed);
-      const e = node('basakEye', head, [p[0] - ef[0] * 0.0085, p[1] - ef[1] * 0.0085, p[2] - ef[2] * 0.0085]);
-      e.rotation.y = Math.atan2(ef[0], ef[2]);
-      glassZ = p[2] + 0.016; eyeY = p[1];
-      build(k => k.cap(0.0125, 1.2, { seg: 20, rows: 6 }), 'basakEyeball', M.eye, e);
-      const up = node('lidU', e, [0, 0, 0]), lo = node('lidL', e, [0, 0, 0]), la = node('lash', e, [0, 0, 0]);
-      build(k => k.cap(0.0139, Math.PI / 2, { axis: 'y', seg: 18, rows: 6 }), 'basakLidU', M.skin, up);
-      build(k => k.cap(0.0139, Math.PI / 2, { axis: 'y', seg: 18, rows: 6 }), 'basakLidL', M.skin, lo);
-      build(k => k.cap(0.0134, Math.PI / 2, { axis: 'y', seg: 18, rows: 6 }), 'basakLash', M.lash, la);
-      eyes.push({ up, lo, la });
+      const ed = nrm([0.37 * s, 0.08, 0.92]), ef = nrm([0.1 * s, 0, 1]), p = hsurf(ed);
+      const e = node('basakEye', head, [p[0] - ef[0] * 0.0088, p[1] - ef[1] * 0.0088, p[2] - ef[2] * 0.0088]);
+      e.rotation.y = Math.atan2(ef[0], ef[2]); e.rotation.z = 0.07 * s;
+      glassZ = p[2] + 0.018; eyeY = p[1];
+      build(k => k.cap(0.013, 1.2, { seg: 20, rows: 6 }), 'basakEyeball', M.eye, e);
+      const Rm = 0.0137, edge = (ph, kf) => {
+        const c = Math.cos(ph), sn = Math.sin(ph), hh = sn > 0 ? 0.46 : 0.4;
+        const r0 = 1 / Math.pow(Math.pow(Math.abs(c) / 0.82, 1.8) + Math.pow(Math.abs(sn) / hh, 1.8), 1 / 1.8);
+        return [r0 * c, r0 * sn, kf];
+      };
+      build(k => k.sheet((a, b) => {
+        const q = edge(a * Math.PI * 2), rho = Math.hypot(q[0], q[1]), ph = a * Math.PI * 2;
+        const rr = (rho + (0.985 - rho) * b) * Rm, x = rr * Math.cos(ph), y = rr * Math.sin(ph);
+        return [x, y, Math.sqrt(Math.max(1e-10, Rm * Rm - x * x - y * y))];
+      }, 32, 3, [0, 0, 1]), 'basakEyeMask', M.skin, e);
+      // üst kirpik çizgisi: açıklığın üst kenarı boyunca ince koyu şerit, dış köşede hafif kuyruk
+      const lp = [];
+      for (let i = 0; i <= 14; i++) {
+        const ph = Math.PI * (i / 14) * 1.04 - 0.06, q = edge(Math.max(0.001, Math.min(Math.PI - 0.001, ph))), x = q[0] * Rm * 1.01, y = q[1] * Rm * 1.01 + 0.0004;
+        lp.push(V(x, y, Math.sqrt(Math.max(1e-10, 0.000196 - x * x - y * y))));
+      }
+      const lash = BABYLON.MeshBuilder.CreateTube('basakLash', { path: lp, radius: 0.0009, tessellation: 5 }, scene);
+      lash.material = M.lash; lash.parent = e; lash.isPickable = false; meshes.push(lash);
+      const up = node('lidU', e, [0, 0, 0]), lo = node('lidL', e, [0, 0, 0]);
+      build(k => k.cap(0.0146, Math.PI / 2, { axis: 'y', seg: 18, rows: 6 }), 'basakLidU', M.skin, up);
+      build(k => k.cap(0.0146, Math.PI / 2, { axis: 'y', seg: 18, rows: 6 }), 'basakLidL', M.skin, lo);
+      eyes.push({ up, lo });
     }
-    const setLids = open => { // 1 açık, 0 kapalı
-      const tu = -0.5 + 1.02 * open, tl = -0.1 + 0.55 * open;
-      for (const e of eyes) { e.up.rotation.x = -tu; e.la.rotation.x = -(tu - 0.13); e.lo.rotation.x = Math.PI + tl; }
+    const setLids = open => { // 1 açık (kapaklar badem açıklığın dışında), 0 kapalı
+      const tu = -0.6 + 1.55 * open, tl = -0.1 + 0.95 * open;
+      for (const e of eyes) { e.up.rotation.x = -tu; e.lo.rotation.x = Math.PI + tl; }
     };
     setLids(1);
 
-    // Gözlük: açık altın, hafif "kedi gözü" çerçeve
+    // --- Gözlük: iri, yarı saydam açık sarı, dış köşeleri yukarı kalkık kalın çerçeve
     const gl = [];
     const pw = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
     for (const s of [-1, 1]) {
-      const cx = 0.035 * s, cy = eyeY + 0.002, path = [];
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32 * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
-        path.push(V(cx + s * 0.031 * pw(c, 0.77), cy + 0.025 * pw(sn, 0.77) + 0.014 * Math.max(0, c) * Math.max(0, sn), glassZ - 0.006 * Math.max(0, c)));
+      const cx = 0.0345 * s, cy = eyeY - 0.002, path = [];
+      for (let i = 0; i <= 36; i++) {
+        const t = i / 36 * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
+        path.push(V(cx + s * 0.03 * pw(c, 0.74), cy + 0.0255 * pw(sn, 0.74) + 0.009 * Math.max(0, c) * Math.max(0, sn), glassZ - 0.008 * Math.max(0, c)));
       }
-      gl.push(BABYLON.MeshBuilder.CreateTube('rim', { path, radius: 0.002, tessellation: 8, cap: BABYLON.Mesh.NO_CAP }, scene));
-      gl.push(BABYLON.MeshBuilder.CreateTube('temple', { path: [V(cx + s * 0.031, cy + 0.008, glassZ - 0.006), V(0.079 * s, cy + 0.004, glassZ - 0.06), V(0.08 * s, cy - 0.004, glassZ - 0.115)], radius: 0.0017, tessellation: 6 }, scene));
+      gl.push(BABYLON.MeshBuilder.CreateTube('rim', { path, radius: 0.0034, tessellation: 8, cap: BABYLON.Mesh.NO_CAP }, scene));
+      gl.push(BABYLON.MeshBuilder.CreateTube('temple', { path: [V(cx + s * 0.03, cy + 0.01, glassZ - 0.008), V(0.08 * s, cy + 0.008, glassZ - 0.06), V(0.083 * s, cy - 0.002, glassZ - 0.12)], radius: 0.0026, tessellation: 6 }, scene));
       const lens = BABYLON.MeshBuilder.CreateDisc('lens', { radius: 1, tessellation: 24 }, scene);
-      lens.scaling.set(0.031, 0.026, 1); lens.position.set(cx, cy + 0.002, glassZ - 0.002); lens.material = M.lens; lens.parent = head; lens.isPickable = false; meshes.push(lens);
+      lens.scaling.set(0.03, 0.0265, 1); lens.position.set(cx, cy + 0.002, glassZ - 0.003); lens.material = M.lens; lens.parent = head; lens.isPickable = false; meshes.push(lens);
     }
-    gl.push(BABYLON.MeshBuilder.CreateTube('bridge', { path: [V(-0.006, eyeY + 0.006, glassZ), V(0, eyeY + 0.01, glassZ + 0.002), V(0.006, eyeY + 0.006, glassZ)], radius: 0.002, tessellation: 6 }, scene));
+    gl.push(BABYLON.MeshBuilder.CreateTube('bridge', { path: [V(-0.0055, eyeY + 0.006, glassZ), V(0, eyeY + 0.009, glassZ + 0.002), V(0.0055, eyeY + 0.006, glassZ)], radius: 0.003, tessellation: 6 }, scene));
     const frame = BABYLON.Mesh.MergeMeshes(gl, true, true);
     frame.material = M.frame; frame.parent = head; frame.isPickable = false; meshes.push(frame);
+    // saç tutamlarını tek parçada birleştir (çizim çağrısı azalsın)
+    const locks = meshes.filter(m => m.name === 'basakLock');
+    for (const m of locks) meshes.splice(meshes.indexOf(m), 1);
+    const lockMesh = BABYLON.Mesh.MergeMeshes(locks, true, true);
+    lockMesh.material = M.hair; lockMesh.parent = head; lockMesh.isPickable = false; meshes.push(lockMesh);
 
     // Hareketsiz parçaları (gövde, bacaklar, üst kollar, yastık…) malzemeye göre birleştir
     const groups = new Map();
@@ -259,7 +333,7 @@
       const wy = bodyYaw + KG.clamp(KG.angDiff(Math.atan2(d.x, d.z), bodyYaw), -1.25, 1.25);
       yaw += KG.angDiff(wy, yaw) * k(3);
       pitch += (KG.clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.45, 0.6) - pitch) * k(3);
-      head.rotation.set(pitch, yaw, 0.1);
+      head.rotation.set(pitch - 0.08, yaw, 0.12); // baş hafif geride, yastığa dayalı
       // Göz kırpma
       blinkT -= dt;
       if (blinkT <= 0) { blink = 0.14; blinkT = 2.5 + Math.random() * 3.5; }

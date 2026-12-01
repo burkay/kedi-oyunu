@@ -37,7 +37,11 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - Bekleme döngüsü (`st.idle`): 2.2 sn otur, 4.5-8 pati yala, 9 somun, 13'ten sonra 18 sn'lik döngü: gerin (`strW`) -> sırtüstü yuvarlan (`rollW`, kalça düğümünün z dönüşü; bacaklar IK yerine hazır poz) -> somun. Başak sevince `st.happy` ile hemen sırtüstü döner.
   - Kürk: `furCoat`/`furHead` + tel normal haritası + fresnel kenar parıltısı + yalnızca Sele'yi aydınlatan `seleSheen` ışığı (malzemelerde `maxSimultaneousLights = 5`).
 - `js/human.js`: `KG.createBasak`: Başak (Sele'nin "annesi", kullanıcının isteğiyle). Kanepenin solunda yastığa yaslanmış, meshkit ile pürüzsüz model.
-  - Gövde tek loft; atlet ve şort `basakTorso` dokusuyla boyanır (u = 0.5 ön orta, v omurga boyunca). Yüz `basakFace` dokusu (kaş, dudak, allık, çil), gözler kapaklı, saç yontulmuş küre, gözlük tüp.
+  - Gövde tek loft; atlet ve şort `basakTorso` dokusuyla boyanır (u = 0.5 ön orta, v omurga boyunca). Yüz `basakFace` dokusu (kaş, dudak, allık, çil).
+  - Kafa (fotoğrafa göre, 2026-12-01): yuvarlak çeneli yüz, kafa düğümü 1.14 ölçekli. Saç = taban kep (`basakHair`) + `lock(...)` ile yüzeye yatık loft tutamlar (yana taranmış kâkül, çene hizasında küt lüleler; tek mesh'e birleşir). Yan lüleler önden en az ~58° (az ≥ 1.0 rad) açıda başlamalı, yoksa gözleri ve gözlüğü kapatır.
+  - Gözler Sele'deki yöntemle: göz küresi + badem ten rengi maske + kirpik tüpü + kırpma kapakları. Gözlük iri, yarı saydam açık sarı kalın çerçeve.
+  - Kolyeler düz halka (torus) olmaz, havada durur: `necklace(...)` zinciri `chestF(s, z)` ile göğüs yüzeyine yatırır.
+  - Yakın çekim için konsolda `basakHead` düğümünün dünya matrisinden kamera kur (yerel +z yüzün yönü).
   - Hareketsiz parçalar malzemeye göre birleştirilir (FPS); kafa (Sele'ye döner, göz kırpar) ve ön kollar (sevme, kadeh) ayrı düğümlerde. Kucak: x 0.36..1.24, y 0.55..0.72.
   - Gerçek bir kişi: fotoğraf gerçekliğine yaklaştırma, karikatürleştirme; görünüş değişikliklerini kullanıcıya sor.
 - `js/controls.js`: klavye/fare + yüzen joystick ve butonlar.

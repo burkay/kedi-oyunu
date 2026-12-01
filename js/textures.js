@@ -414,9 +414,9 @@
     // atlet: üst kenarı ön ortaya uzaklığa göre değişir (yaka, askı, kol oyuğu)
     for (let x = 0; x < w; x++) {
       const u = x / w, du = Math.abs(u - 0.5), back = du > 0.25, d = back ? 0.5 - du : du;
-      let top = (back ? 0.415 : 0.362 + 0.04 * Math.pow(Math.min(1, d / 0.07), 2));
-      top = top + (0.475 - top) * sm(0.068, 0.082, d);
-      top = top + (0.325 - top) * sm(0.112, 0.135, d);
+      let top = (back ? 0.42 : 0.39 + 0.03 * Math.pow(Math.min(1, d / 0.075), 2));
+      top = top + (0.48 - top) * sm(0.074, 0.084, d);   // ince askı
+      top = top + (0.345 - top) * sm(0.1, 0.12, d);     // kol oyuğu
       const y0 = Y(top), y1 = Y(0.085), k = R();
       const sh = 1 - 0.1 * sm(0.1, 0.24, d) - (back ? 0.06 : 0);
       ctx.fillStyle = `rgb(${244 * sh | 0},${166 * sh + k * 4 | 0},${140 * sh + k * 4 | 0})`;
@@ -458,7 +458,7 @@
       ctx.fillStyle = `rgba(170,105,75,${0.12 + R() * 0.2})`; ctx.beginPath(); ctx.arc(X(lon), Y(lat), 0.8 + R() * 1.2, 0, 7); ctx.fill();
     }
     // dudaklar: üstte yay, altta dolgun; köşeler hafif yukarıda
-    const mx = X(0), my = Y(-0.455), mw = 33;
+    const mx = X(0), my = Y(-0.47), mw = 38;
     ctx.fillStyle = '#c87878';
     ctx.beginPath(); ctx.moveTo(mx - mw, my - 2);
     ctx.quadraticCurveTo(mx - mw * 0.45, my - 11, mx - 5, my - 8); ctx.quadraticCurveTo(mx, my - 5, mx + 5, my - 8);
@@ -475,11 +475,11 @@
     const g0 = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r);
     g0.addColorStop(0, '#f4f0ea'); g0.addColorStop(1, '#d9c2ba');
     ctx.fillStyle = g0; ctx.fillRect(0, 0, w, h);
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.5);
-    g.addColorStop(0, '#7a4e2c'); g.addColorStop(0.6, '#5a371f'); g.addColorStop(0.92, '#2c1a10'); g.addColorStop(1, '#1a0f09');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.5, 0, 7); ctx.fill();
-    ctx.fillStyle = '#050303'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.2, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(cx - r * 0.16, cy - r * 0.18, r * 0.075, 0, 7); ctx.fill();
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.6);
+    g.addColorStop(0, '#80522e'); g.addColorStop(0.6, '#5c3920'); g.addColorStop(0.9, '#2c1a10'); g.addColorStop(1, '#1a0f09');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#050303'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.25, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(cx - r * 0.2, cy - r * 0.2, r * 0.085, 0, 7); ctx.fill();
   };
   // Saç: koyu kahve, tepeden aşağı akan teller
   D.hairDark = function (ctx, w, h) {
