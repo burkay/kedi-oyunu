@@ -26,7 +26,7 @@
     // Sele'nin gerçek ses kayıtları (kullanıcının videolarından kesildi, audio/ klasöründe).
     samples: {},
     loadSamples() {
-      const files = { short: 'audio/meow_short.mp3', chirp: 'audio/meow_chirp.mp3', long: 'audio/meow_long.mp3' };
+      const files = { short: 'audio/meow_short.mp3', chirp: 'audio/meow_chirp.mp3' };
       for (const k in files) {
         fetch(files[k]).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
           .then(b => this.ctx.decodeAudioData(b, buf => { this.samples[k] = buf; }, () => { }))
@@ -44,10 +44,10 @@
     meow(type) {
       if (!this.ctx) return 0.6;
       const has = k => !!this.samples[k], r = Math.random();
-      let k = type === 'trill' ? 'chirp' : r < 0.6 ? 'short' : r < 0.8 ? 'long' : 'chirp';
-      if (!has(k)) k = ['short', 'chirp', 'long'].find(has);
+      let k = type === 'trill' ? 'chirp' : r < 0.7 ? 'short' : 'chirp';
+      if (!has(k)) k = ['short', 'chirp'].find(has);
       if (!k) return this.meowSynth(type);
-      return this.playSample(k, 0.92 + Math.random() * 0.16, k === 'long' ? 0.75 : 1);
+      return this.playSample(k, 0.9 + Math.random() * 0.2, 1);
     },
     resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
     _noise() { const s = this.ctx.createBufferSource(); s.buffer = this.noise; return s; },
