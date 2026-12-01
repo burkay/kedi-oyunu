@@ -200,7 +200,7 @@
         return;
       }
 
-      if (inp.swat && this.grounded && !busy) { this.swatT = 0.35; ev.push('swat'); this.idle = 0; }
+      if (inp.swat && this.grounded && !busy) { this.swatT = 0.42; ev.push('swat'); this.idle = 0; }
 
       const hasDir = mag > 0.15;
       const dX = hasDir ? mx / mag : Math.sin(this.yaw), dZ = hasDir ? mz / mag : Math.cos(this.yaw);
@@ -384,7 +384,21 @@
   };
 
   // Pati: önündeki en yakın eşyaya vur
-  KG.catSwat = function (cat, list, world) {
+  // Hangi patiyle vurulacak: eşya kedinin sağındaysa sağ (+1), solundaysa sol (-1)
+  KG.swatSide = function (cat, list) {
+    const fx = Math.sin(cat.yaw), fz = Math.cos(cat.yaw);
+    let side = 1, bd = 1e9;
+    for (const p of list) {
+      const n = p.node.position, dx = n.x - cat.pos.x, dz = n.z - cat.pos.z, d = Math.hypot(dx, dz);
+      if (d > 0.5 + p.r || d >= bd) continue;
+      const dy = (n.y - p.half) - cat.pos.y;
+      if (dy < -0.15 || dy > 0.45 || (dx * fx + dz * fz) / Math.max(d, 1e-3) < 0.35) continue;
+      bd = d; side = dx * fz - dz * fx >= 0 ? 1 : -1;
+    }
+    return side;
+  };
+  // side: vuran pati (+1 sağ, -1 sol). Eşya süpürme yönünde, yani karşı tarafa doğru çapraz gider.
+  KG.catSwat = function (cat, list, world, side) {
     const fx = Math.sin(cat.yaw), fz = Math.cos(cat.yaw);
     let best = null, bd = 1e9;
     for (const p of list) {
@@ -400,7 +414,9 @@
     const d = Math.hypot(n.x - cat.pos.x, n.z - cat.pos.z) || 1;
     const ox = (n.x - cat.pos.x) / d, oz = (n.z - cat.pos.z) / d; // kediden eşyaya
     // Eşya çoğunlukla kedinin baktığı yöne gider: oyuncu nişan alabilsin
-    let ax = ox * 0.3 + fx * 0.7, az = oz * 0.3 + fz * 0.7; const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
+    // Süpürme yönü: ileri yönün, vuran patinin karşı tarafına ~26° çevrilmişi (sağ pati sola doğru süpürür)
+    const sd = side || 1, cs = Math.cos(0.45), sn = Math.sin(0.45) * sd, sx = fx * cs - fz * sn, sz = fz * cs + fx * sn;
+    let ax = ox * 0.2 + sx * 0.8, az = oz * 0.2 + sz * 0.8; const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
     // O yön duvar/eşyaya çarpıyorsa yakın açıları dene. Hepsi kapalıysa (ör. kahve makinesinin
     // arkasına sıkışmış) kedi eşyayı patisiyle kendine doğru çeker; yoksa eşya oyunda kilitlenir.
     const bottom = n.y - best.half, h = best.half * 2;

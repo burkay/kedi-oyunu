@@ -237,7 +237,7 @@
   // ---------- Oyun döngüsü ----------
   let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0, warm = 0, happyT = 0;
   const lastCat = cat.pos.clone();
-  let meowDur = 0.8;
+  let meowDur = 0.8, swatSide = 1, swatWait = 0;
   const nearBasak = r => Math.hypot(cat.pos.x - basak.center.x, cat.pos.z - basak.center.z) < r + 0.35 && cat.pos.y > -0.01 && cat.pos.y < 0.8
     && Math.abs(cat.pos.z - basak.center.z) < r;
   engine.runRenderLoop(() => {
@@ -256,8 +256,11 @@
       }
       else if (e === 'jump') KG.Audio.swish();
       else if (e === 'land') KG.Audio.pat();
-      else if (e === 'swat') {
-        const hit = KG.catSwat(cat, apt.pushables, world);
+      else if (e === 'swat') { swatSide = KG.swatSide(cat, apt.pushables); swatWait = 0.15; } // pati önce kurulur, sonra değer
+    }
+    // Patinin eşyaya değdiği an (süpürmenin ortası): eşya o zaman fırlar
+    if (swatWait > 0 && (swatWait -= dt) <= 0) {
+        const hit = KG.catSwat(cat, apt.pushables, world, swatSide);
         const tb = toy.ball;
         if (hit) KG.Audio.swish();
         else if (Math.hypot(tb.x - cat.pos.x, tb.z - cat.pos.z) < 0.5 && tb.y > cat.pos.y - 0.05 && tb.y < cat.pos.y + 0.6) {
@@ -271,8 +274,7 @@
         else if (cat.pos.y < 0.05 && Math.hypot(cat.pos.x - apt.fountain.x, cat.pos.z - apt.fountain.z) < 0.45) {
           cat.startDrink(); KG.Audio.lap(); if (!completeTask('drink', 'Lık lık… su içtin 💧')) toast('Lık lık… su içtin 💧', 2);
         }
-      }
-    }
+          }
     if (cat.grounded && !cat.jump && cat.pos.y > 1.3 && cat.pos.y < 1.6) completeTask('tree', 'Zirvedesin! Evi tepeden izliyorsun 🐾');
     if (cat.grounded && !cat.jump && cat.pos.y > 1.8) completeTask('fridge', 'Buzdolabının üstü senin artık 👑');
     // Ayna: önünde durup aynaya bakınca (yaklaşık 1 sn)
@@ -308,7 +310,7 @@
     const cvy = (cat.pos.y - lastCat.y) / Math.max(dt, 1e-3), cvh = Math.hypot(cat.pos.x - lastCat.x, cat.pos.z - lastCat.z) / Math.max(dt, 1e-3);
     lastCat.copyFrom(cat.pos);
     catVis.update(dt, {
-      look, happy: happyT > 0, vy: cvy, vh: cvh, meowDur,
+      look, happy: happyT > 0, vy: cvy, vh: cvh, meowDur, swatSide,
       speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
       swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
     });

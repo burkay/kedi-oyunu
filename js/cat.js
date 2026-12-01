@@ -364,7 +364,11 @@
       const up2 = (1 - strW) * (1 - rollW);
       const wSit = sit * (1 - lie) * up2, wLie = lie * up2, wStand = 1 - wSit - wLie - rollW, down = wSit + wLie;
       const mD = st.meowDur || 0.8, mw = st.meowT > 0 ? Math.sin(Math.PI * Math.min(1, (mD - st.meowT) / mD)) : 0;
-      const sw = st.swatT > 0 ? Math.sin(Math.PI * Math.min(1, (0.35 - st.swatT) / 0.35)) : 0;
+      // Pati: enine süpürme (kediler eşyayı yukarıdan vurmaz, yandan süpürür). Eşya hangi yandaysa o pati.
+      // swS: ilerleme 0..1; sw: poza giriş/çıkış; swQ: +1 pati dışarıda (kurulma) .. -1 karşı tarafta (süpürme sonu)
+      const SWD = 0.42, swS = st.swatT > 0 ? KG.clamp(1 - st.swatT / SWD, 0, 1) : 0, swSide = st.swatSide || 1;
+      const sw = st.swatT > 0 ? Math.min(1, swS / 0.14) * Math.min(1, (1 - swS) / 0.22) : 0;
+      const swQ = swS < 0.24 ? swS / 0.24 : swS < 0.62 ? 1 - 2 * (swS - 0.24) / 0.38 : -1 + (swS - 0.62) / 0.38;
       const run = KG.clamp((st.speed - 2.0) / 0.9, 0, 1), trot = KG.clamp((st.speed - 1.35) / 0.5, 0, 1);
       // Pati yalama: otururken bir süre sonra sağ ön patisini kaldırıp yalar
       lickW += (((st.idle > 4.5 && st.idle < 8.2) ? 1 : 0) - lickW) * k(4);
@@ -426,22 +430,22 @@
       J.hips.node.position.set(-0.005 * amb * c2, hipY, hipZ); // yürürken basan tarafa hafif kayar
       J.hips.node.rotation.x = aH; J.sp1.node.rotation.x = a1; J.sp2.node.rotation.x = a2;
       J.hips.node.rotation.z = rollW * (2.75 + 0.32 * Math.sin(t * 2.3)) + 0.03 * amb * g2; // yuvarlanırken kıvranır; yürürken kalça hafif yalpalar
-      J.sp1.node.rotation.y = -turn * 0.02 * walkW + Math.sin(t * 1.7) * 0.2 * rollW; J.sp2.node.rotation.y = turn * 0.03 * walkW - Math.sin(t * 1.7) * 0.15 * rollW - 0.09 * amb * g2;
+      J.sp1.node.rotation.y = -turn * 0.02 * walkW + Math.sin(t * 1.7) * 0.2 * rollW; J.sp2.node.rotation.y = turn * 0.03 * walkW - Math.sin(t * 1.7) * 0.15 * rollW - 0.09 * amb * g2 + swQ * 0.1 * sw * swSide; // patiyle birlikte omuzlar da döner
       J.hips.node.rotation.y = 0.05 * amb * g2; // kalça ve omuzlar ters yönde döner (kedi yürüyüşündeki kıvrılma)
       // Nefes: göğüs kafesi hafifçe genişleyip daralır (hareket edince hızlanır)
       breathP += dt * (2 + 3 * walkW);
       J.sp1.node.scaling.x = 1 + 0.02 * Math.sin(breathP);
 
       // Pati hedefleri (kök uzayında y, z): pozların karışımı
-      const front = (f, isSwat) => {
+      const front = (f, sgn) => { // sgn: +1 sağ pati, -1 sol pati
         let y = wStand * f[1] * walkW, z = wStand * (0.147 + f[0] * walkW) + wSit * Sz + wLie * (Sz + 0.045);
         z = lerp(z, Sz + 0.13, strW);
         y = lerp(y, Sy - lerp(0.075, 0.16, fallW), air); z = lerp(z, Sz + lerp(0.14, 0.07, fallW), air);
-        if (isSwat) {
-          y = lerp(y, Sy - 0.035 + 0.008 * Math.sin(t * 9), lick); z = lerp(z, Sz + 0.075, lick);
-          y = lerp(y, 0.12 + 0.05 * sw, sw); z = lerp(z, Sz + 0.13, sw);
-        }
-        return [y, z, wStand * f[2] * walkW * 0.7 + air * 0.35 - (isSwat ? sw * 0.5 + lick * 0.9 : 0)];
+        if (sgn > 0) { y = lerp(y, Sy - 0.035 + 0.008 * Math.sin(t * 9), lick); z = lerp(z, Sz + 0.075, lick); }
+        // Süpüren pati yüzeyin hemen üstünde, öne uzanmış durur; yana savrulma omuzdan gelir (aşağıda)
+        const swH = sgn === swSide ? sw : 0;
+        y = lerp(y, 0.06 + 0.02 * Math.abs(swQ), swH); z = lerp(z, Sz + 0.14, swH);
+        return [y, z, wStand * f[2] * walkW * 0.7 + air * 0.35 - (sgn > 0 ? lick * 0.9 : 0) - swH * 0.3];
       };
       const hind = f => {
         let y = wStand * f[1] * walkW, z = wStand * (-0.14 + f[0] * walkW) + wSit * (Hz + 0.085) + wLie * (Hz + 0.075);
@@ -449,11 +453,13 @@
         const m = lerp((wSit + wLie) * -1.16 + wStand * f[2] * walkW * 0.25, lerp(0.6, -0.1, fallW), air);
         return [y, z, m, wStand * f[2] * walkW * 0.6 + air * 0.5];
       };
-      const tFL = front(fFL), tFR = front(fFR, true), tHL = hind(fHL), tHR = hind(fHR);
+      const tFL = front(fFL, -1), tFR = front(fFR, 1), tHL = hind(fHL), tHR = hind(fHR);
       // Basan bacağın kürek kemiği yükselir (kedilerin omuzlarındaki inip kalkma)
       const riseL = 0.009 * amb * fFL[3], riseR = 0.009 * amb * fFR[3];
       FL.up.position.y = J.upL.ly + riseL; FR.up.position.y = J.upR.ly + riseR;
       setFront(FL, Sy + riseL, Sz, tFL[0], tFL[1], A2, tFL[2], legLen); setFront(FR, Sy + riseR, Sz, tFR[0], tFR[1], A2, tFR[2], legLen);
+      // Süpürme: uzanmış bacak omuzdan yana savrulur: önce dışa açılır, sonra hızla karşı tarafa geçer
+      FL.up.rotation.y = swSide < 0 ? -swQ * 0.8 * sw : 0; FR.up.rotation.y = swSide > 0 ? swQ * 0.8 * sw : 0;
       setHind(HL, Hy, Hz, tHL[0], tHL[1], aH, tHL[2], tHL[3]); setHind(HR, Hy, Hz, tHR[0], tHR[1], aH, tHR[2], tHR[3]);
       const splay = 0.3 * (wSit + wLie); // otururken dizler dışa açılır
       HL.thigh.rotation.y = -splay; HR.thigh.rotation.y = splay;
