@@ -38,8 +38,10 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - Kürk: `furCoat`/`furHead` + tel normal haritası + fresnel kenar parıltısı + yalnızca Sele'yi aydınlatan `seleSheen` ışığı (malzemelerde `maxSimultaneousLights = 5`).
 - `js/human.js`: `KG.createBasak`: Başak (Sele'nin "annesi", kullanıcının isteğiyle). Kanepenin solunda yastığa yaslanmış, meshkit ile pürüzsüz model.
   - Gövde tek loft; atlet ve şort `basakTorso` dokusuyla boyanır (u = 0.5 ön orta, v omurga boyunca). Yüz `basakFace` dokusu (kaş, dudak, allık, çil).
-  - Kafa (fotoğrafa göre, 2026-12-01): yuvarlak çeneli yüz, kafa düğümü 1.14 ölçekli. Saç = taban kep (`basakHair`) + `lock(...)` ile yüzeye yatık loft tutamlar (yana taranmış kâkül, çene hizasında küt lüleler; tek mesh'e birleşir). Yan lüleler önden en az ~58° (az ≥ 1.0 rad) açıda başlamalı, yoksa gözleri ve gözlüğü kapatır.
-  - Gözler Sele'deki yöntemle: göz küresi + badem ten rengi maske + kirpik tüpü + kırpma kapakları. Gözlük iri, yarı saydam açık sarı kalın çerçeve.
+  - Referans: `ref/` içindeki iki fotoğraf (gözlüklü + şeftali atlet; gözlüksüz + saç açık). Görünüş: koyu kahve, uzun dalgalı, ortadan ayrık saç; oval yüz; açık sarı yarı saydam kedi gözü gözlük; şeftali ince askılı V yaka atlet; iki ince altın kolye (biri denizyıldızı uçlu); inci bileklik.
+  - Kafa düğümü 1.14 ölçekli. Saç üç parça: taban kep (`basakHair`), kafayla dönen tutamlar (`lock(...)`, tek mesh'e birleşir), gövdeye sabit uzun uçlar (`basakHairLong`: omuzdan göğse lüleler + yastığa yayılan saç). Uzun saçı kafaya bağlama: kafa ±70° dönünce gövdeye girer.
+  - Tutamlar göz hizasında önden en az ~58° (az ≥ 1.0 rad) açıda durmalı, yoksa gözleri ve gözlüğü kapatır. Alna düşen teller kalın olursa "pençe" gibi görünür (genişlik ≤ 0.004).
+  - Gözler Sele'deki yöntemle: göz küresi + badem ten rengi maske + kirpik tüpü + kırpma kapakları.
   - Kolyeler düz halka (torus) olmaz, havada durur: `necklace(...)` zinciri `chestF(s, z)` ile göğüs yüzeyine yatırır.
   - Yakın çekim için konsolda `basakHead` düğümünün dünya matrisinden kamera kur (yerel +z yüzün yönü).
   - Hareketsiz parçalar malzemeye göre birleştirilir (FPS); kafa (Sele'ye döner, göz kırpar) ve ön kollar (sevme, kadeh) ayrı düğümlerde. Kucak: x 0.36..1.24, y 0.55..0.72.
