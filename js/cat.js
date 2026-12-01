@@ -363,9 +363,9 @@
       rollW += ((still && ((cyc > 3.2 && cyc < 10.5) || st.happy) ? 1 : 0) - rollW) * k(2.4);
       const up2 = (1 - strW) * (1 - rollW);
       const wSit = sit * (1 - lie) * up2, wLie = lie * up2, wStand = 1 - wSit - wLie - rollW, down = wSit + wLie;
-      const mw = st.meowT > 0 ? Math.sin(Math.PI * Math.min(1, (0.8 - st.meowT) / 0.8)) : 0;
+      const mD = st.meowDur || 0.8, mw = st.meowT > 0 ? Math.sin(Math.PI * Math.min(1, (mD - st.meowT) / mD)) : 0;
       const sw = st.swatT > 0 ? Math.sin(Math.PI * Math.min(1, (0.35 - st.swatT) / 0.35)) : 0;
-      const run = KG.clamp((st.speed - 1.7) / 1.2, 0, 1), trot = KG.clamp((st.speed - 0.5) / 0.7, 0, 1);
+      const run = KG.clamp((st.speed - 2.0) / 0.9, 0, 1), trot = KG.clamp((st.speed - 1.35) / 0.5, 0, 1);
       // Pati yalama: otururken bir süre sonra sağ ön patisini kaldırıp yalar
       lickW += (((st.idle > 4.5 && st.idle < 8.2) ? 1 : 0) - lickW) * k(4);
       const lick = lickW * wSit;
@@ -385,20 +385,23 @@
       lastYaw = root.rotation.y;
 
       // Adım döngüsü: yavaşken dört vuruşlu yürüyüş, normalde çapraz tırıs, koşarken dörtnal
-      const freq = 1.7 + 0.5 * st.speed, duty = lerp(0.6, 0.4, run);
+      // Adım uzunluğu hıza göre; adım sıklığı = hız / adım uzunluğu: yere basan pati kaymaz
+      const strideLen = lerp(0.34 + 0.1 * Math.min(st.speed, 1.6), 1.0, run), freq = st.speed / strideLen;
+      const duty = lerp(lerp(0.64, 0.5, trot), 0.36, run);
       if (moving) phase = (phase + dt * freq) % 1;
-      const half = Math.min(0.12, st.speed * duty / freq / 2), liftH = lerp(0.03, 0.065, run);
-      const foot = off => { // [ileri-geri, yükseklik, kalkma oranı]
+      const half = Math.min(lerp(0.13, 0.15, run), strideLen * duty / 2), liftH = lerp(0.028, 0.065, run);
+      const foot = off => { // [ileri-geri, yükseklik, pati bükülmesi, basma oranı]
         const p = (phase + off) % 1;
-        if (p < duty) return [half * (1 - 2 * p / duty), 0, 0];
-        const s = (p - duty) / (1 - duty), e = s * s * (3 - 2 * s), l = Math.sin(Math.PI * s);
-        return [half * (-1 + 2 * e), l * liftH, l];
+        if (p < duty) { const u = p / duty; return [half * (1 - 2 * u), 0, u > 0.8 ? (u - 0.8) * 2.2 : 0, Math.sin(Math.PI * u)]; }
+        const sw2 = (p - duty) / (1 - duty), e = sw2 * sw2 * (3 - 2 * sw2);
+        return [half * (-1 + 2 * e), Math.sin(Math.PI * Math.pow(sw2, 0.8)) * liftH, Math.sin(Math.PI * sw2) * (1.1 - 1.7 * sw2), 0];
       };
-      const fFL = foot(lerp(0.25, 0.5, trot)), fFR = foot(lerp(lerp(0.75, 1, trot), 0.62, run)), fHL = foot(0), fHR = foot(lerp(0.5, 0.12, run));
-      const g2 = Math.sin(phase * 2 * Math.PI), gal = run * walkW;
+      // Yürüyüş (dört vuruş): arka sol, ön sol, arka sağ, ön sağ. Tırıs: çaprazlar birlikte. Dörtnal: arkalar, sonra önler.
+      const fHL = foot(0), fFL = foot(lerp(lerp(0.25, 0.5, trot), 0.5, run)), fHR = foot(lerp(0.5, 0.1, run)), fFR = foot(lerp(lerp(0.75, 1, trot), 0.6, run));
+      const g2 = Math.sin(phase * 2 * Math.PI), c2 = Math.cos(phase * 2 * Math.PI), gal = run * walkW, amb = walkW * (1 - run) * wStand;
 
       // Gövde pozu: kalça yüksekliği ve omurga eğimleri
-      let hipY = wStand * (0.215 + walkW * 0.004 * Math.sin(phase * 4 * Math.PI) + gal * 0.012 * g2) + wSit * 0.092 + wLie * 0.087;
+      let hipY = wStand * (0.215 - 0.008 * amb - 0.004 * amb * Math.cos(phase * 4 * Math.PI) + gal * 0.012 * g2) + wSit * 0.092 + wLie * 0.087;
       const hipZ = -0.13 + wSit * 0.04 + wLie * 0.01;
       let aH = wStand * (gal * 0.1 * g2 + dk * 0.13) + wSit * -0.45 + wLie * -0.03;
       let a1 = wStand * (gal * -0.14 * g2) + wSit * -0.27 + wLie * 0.02;
@@ -406,9 +409,9 @@
       // Gerinme: sağrı havada, göğüs yere yakın, ön patiler ileri uzanır
       hipY += strW * 0.02; aH += strW * 0.55; a1 += strW * 0.18; a2 += strW * 0.1;
       // Sırtüstü: gövde kendi ekseninde döner, sırtı yere değer
-      hipY = lerp(hipY, 0.078, rollW);
+      hipY = lerp(hipY, 0.078, rollW); a1 += 0.12 * rollW; a2 += 0.22 * rollW;
       // Otururken omurga kamburlaşıp kısalır, ön bacaklar tam gerilir: sırt dikleşir
-      const sq = 1 - 0.12 * wSit, legLen = 1 + 0.12 * wSit;
+      const sq = 1 - 0.12 * wSit, legLen = 1.15; // ön bacak kemikleri %15 uzun: ayakta dirsek hafif bükük durur, adım daha uzağa basabilir
       J.sp1.node.position.z = J.sp1.lz * sq; J.sp2.node.position.z = J.sp2.lz * sq;
       // Zıplama: çıkarken gövde yukarı bakar ve uzanır, inerken öne eğilir, ön patiler yere uzanır
       const vy = st.vy || 0, vh = st.vh || 0;
@@ -420,10 +423,11 @@
       const p2 = rot(J.sp2.ly, J.sp2.lz * sq, A1), P2y = P1y + p2[0], P2z = P1z + p2[1];
       const sh = rot(J.upL.ly, J.upL.lz, A2), Sy = P2y + sh[0], Sz = P2z + sh[1];
       const hj = rot(J.thighL.ly, J.thighL.lz, aH), Hy = hipY + hj[0], Hz = hipZ + hj[1];
-      J.hips.node.position.set(0, hipY, hipZ);
+      J.hips.node.position.set(-0.005 * amb * c2, hipY, hipZ); // yürürken basan tarafa hafif kayar
       J.hips.node.rotation.x = aH; J.sp1.node.rotation.x = a1; J.sp2.node.rotation.x = a2;
-      J.hips.node.rotation.z = rollW * (2.75 + 0.32 * Math.sin(t * 2.3)); // yuvarlanırken sağa sola kıvranır
-      J.sp1.node.rotation.y = -turn * 0.02 * walkW + Math.sin(t * 1.7) * 0.2 * rollW; J.sp2.node.rotation.y = turn * 0.03 * walkW - Math.sin(t * 1.7) * 0.15 * rollW;
+      J.hips.node.rotation.z = rollW * (2.75 + 0.32 * Math.sin(t * 2.3)) + 0.03 * amb * g2; // yuvarlanırken kıvranır; yürürken kalça hafif yalpalar
+      J.sp1.node.rotation.y = -turn * 0.02 * walkW + Math.sin(t * 1.7) * 0.2 * rollW; J.sp2.node.rotation.y = turn * 0.03 * walkW - Math.sin(t * 1.7) * 0.15 * rollW - 0.09 * amb * g2;
+      J.hips.node.rotation.y = 0.05 * amb * g2; // kalça ve omuzlar ters yönde döner (kedi yürüyüşündeki kıvrılma)
       // Nefes: göğüs kafesi hafifçe genişleyip daralır (hareket edince hızlanır)
       breathP += dt * (2 + 3 * walkW);
       J.sp1.node.scaling.x = 1 + 0.02 * Math.sin(breathP);
@@ -437,7 +441,7 @@
           y = lerp(y, Sy - 0.035 + 0.008 * Math.sin(t * 9), lick); z = lerp(z, Sz + 0.075, lick);
           y = lerp(y, 0.12 + 0.05 * sw, sw); z = lerp(z, Sz + 0.13, sw);
         }
-        return [y, z, wStand * f[2] * walkW * 0.5 + air * 0.35 - (isSwat ? sw * 0.5 + lick * 0.9 : 0)];
+        return [y, z, wStand * f[2] * walkW * 0.7 + air * 0.35 - (isSwat ? sw * 0.5 + lick * 0.9 : 0)];
       };
       const hind = f => {
         let y = wStand * f[1] * walkW, z = wStand * (-0.14 + f[0] * walkW) + wSit * (Hz + 0.085) + wLie * (Hz + 0.075);
@@ -446,7 +450,10 @@
         return [y, z, m, wStand * f[2] * walkW * 0.6 + air * 0.5];
       };
       const tFL = front(fFL), tFR = front(fFR, true), tHL = hind(fHL), tHR = hind(fHR);
-      setFront(FL, Sy, Sz, tFL[0], tFL[1], A2, tFL[2], legLen); setFront(FR, Sy, Sz, tFR[0], tFR[1], A2, tFR[2], legLen);
+      // Basan bacağın kürek kemiği yükselir (kedilerin omuzlarındaki inip kalkma)
+      const riseL = 0.009 * amb * fFL[3], riseR = 0.009 * amb * fFR[3];
+      FL.up.position.y = J.upL.ly + riseL; FR.up.position.y = J.upR.ly + riseR;
+      setFront(FL, Sy + riseL, Sz, tFL[0], tFL[1], A2, tFL[2], legLen); setFront(FR, Sy + riseR, Sz, tFR[0], tFR[1], A2, tFR[2], legLen);
       setHind(HL, Hy, Hz, tHL[0], tHL[1], aH, tHL[2], tHL[3]); setHind(HR, Hy, Hz, tHR[0], tHR[1], aH, tHR[2], tHR[3]);
       const splay = 0.3 * (wSit + wLie); // otururken dizler dışa açılır
       HL.thigh.rotation.y = -splay; HR.thigh.rotation.y = splay;
@@ -465,9 +472,9 @@
       const wander = (Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie) * (1 - lookW) * (1 - lick) * (1 - rollW);
       const look = wander + lookYaw + 0.3 * lick + KG.clamp(turn * 0.07, -0.4, 0.4) * walkW;
       const lickBob = lick * (0.5 + 0.07 * Math.sin(t * 9));
-      J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1 + lookPitch * 0.4 + lickBob * 0.9;
-      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob - 0.3 * rollW;
-      J.neck.node.rotation.y = look * 0.5; J.head.node.rotation.y = look * 0.5 + Math.sin(t * 1.7) * 0.04;
+      J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1 + lookPitch * 0.4 + lickBob * 0.9 + 0.7 * rollW;
+      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob + 0.5 * rollW;
+      J.neck.node.rotation.y = look * 0.5 + 0.04 * amb * g2; J.head.node.rotation.y = look * 0.5 + Math.sin(t * 1.7) * 0.04;
       J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit * (1 - lick) - 0.25 * lick - 0.7 * rollW;
       J.neck.node.rotation.z = -0.5 * rollW; // sırtüstüyken kafa yana döner, kameraya bakar
       jaw.rotation.x = 0.5 * mw + lick * (0.22 + 0.1 * Math.sin(t * 9)); // miyavlarken ve yalarken ağız açılır

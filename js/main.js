@@ -237,6 +237,7 @@
   // ---------- Oyun döngüsü ----------
   let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0, warm = 0, happyT = 0;
   const lastCat = cat.pos.clone();
+  let meowDur = 0.8;
   const nearBasak = r => Math.hypot(cat.pos.x - basak.center.x, cat.pos.z - basak.center.z) < r + 0.35 && cat.pos.y > -0.01 && cat.pos.y < 0.8
     && Math.abs(cat.pos.z - basak.center.z) < r;
   engine.runRenderLoop(() => {
@@ -247,8 +248,10 @@
     cat.update(dt, input, rig.yaw);
     for (const e of cat.events) {
       if (e === 'meow') {
-        KG.Audio.meow();
-        if (nearBasak(1.4)) { basak.pet(1); if (!completeTask('basakMeow', 'Başak: "Efendim Selişko?" 😊')) toast('Başak: "Efendim Selişko?" 😊', 2); }
+        // Başak'ın yanında selamlama ("mrrp"), başka yerde rastgele normal / kısa / uzun miyav
+        const near = nearBasak(1.4), dur = KG.Audio.meow(near && Math.random() < 0.7 ? 'trill' : undefined);
+        cat.meowT = dur + 0.08; meowDur = dur + 0.08;
+        if (near) { basak.pet(1); if (!completeTask('basakMeow', 'Başak: "Efendim Selişko?" 😊')) toast('Başak: "Efendim Selişko?" 😊', 2); }
         else toast('Sele: Miyav!', 1);
       }
       else if (e === 'jump') KG.Audio.swish();
@@ -305,7 +308,7 @@
     const cvy = (cat.pos.y - lastCat.y) / Math.max(dt, 1e-3), cvh = Math.hypot(cat.pos.x - lastCat.x, cat.pos.z - lastCat.z) / Math.max(dt, 1e-3);
     lastCat.copyFrom(cat.pos);
     catVis.update(dt, {
-      look, happy: happyT > 0, vy: cvy, vh: cvh,
+      look, happy: happyT > 0, vy: cvy, vh: cvh, meowDur,
       speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
       swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
     });

@@ -221,7 +221,7 @@
         this.vy = 3.4; this.grounded = false; ev.push('hop');
       }
 
-      const maxSp = inp.run ? 3.1 : 1.45;
+      const maxSp = inp.run ? 3.1 : 1.25; // yürüyüş: gerçek kedi temposu; koşu: dörtnal
       const k = Math.min(1, (this.grounded ? 14 : 4) * dt);
       this.vx += (mx * maxSp - this.vx) * k; this.vz += (mz * maxSp - this.vz) * k;
       if (this.swatT > 0 || busy) { this.vx *= 0.8; this.vz *= 0.8; }

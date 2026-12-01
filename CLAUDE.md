@@ -66,6 +66,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 ## Görsellik
 - Yansıma: `main.js` içinde odanın ortasından bir kez çekilen kutu izdüşümlü küp harita (`ReflectionProbe`); parke, mutfak, inox, TV, sehpa malzemelerine fresnel ile bağlanır. Malzeme başına şiddet ve bulanıklık (`roughness`) listede. Yeni oda eklenince prob konumu/kutu boyutu gözden geçirilmeli.
 - Yüksek kalite, PC: köşe gölgesi (SSAO2, önce o sonra `DefaultRenderingPipeline`), yumuşayan güneş gölgesi (contact hardening), MSAA 4x. Telefon: bunlar yok, yalnızca gölge + bloom + FXAA.
+- Yürüyüş (`cat.js`): adım sıklığı = hız / adım uzunluğu (pati kaymaz); sıra arka sol, ön sol, arka sağ, ön sağ; 1.35 m/sn üstü tırıs, 2 m/sn üstü dörtnal. Ön bacak kemikleri %15 uzun (`legLen`): ayakta dirsek bükük, adım yere yetişir. Kalça/omuz ters yönde döner, basan omuz yükselir. Yürüme hızı 1.25, koşu 3.1 (`physics.js`).
+- Miyav (`audio.js` `meow(type)`): testere+kare kaynak, 3 formant ("mi-a-u" ağız hareketi), nefes hışırtısı, titreme; türler `meow`/`long`/`short`/`trill` (Başak'ın yanında çoğunlukla `trill`). Süre döner, ağız animasyonu ona uyar. Tüm sesler küçük oda yankısından geçer. Sesi kulakla denetleyemiyorum: değişiklikten sonra kullanıcıya dinlet.
 - Sele'nin zıplama pozu `st.vy`/`st.vh` ile (çıkış/iniş); kuyruk yay modeli (`tyS`, `tpS`).
 
 ## Mobil kuralları
