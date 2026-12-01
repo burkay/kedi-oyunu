@@ -121,11 +121,11 @@
       { p: [0, 0.275, 0.212], rx: 0.045, ryT: 0.05, ryB: 0.05, w: w2('neck', 'head', 0.5) },
       { p: [0, 0.297, 0.228], rx: 0.04, ry: 0.042, w: w1('head') },
       { p: [0, 0.308, 0.242], rx: 0.02, ry: 0.02, w: w1('head') },
-    ].map(r => ({ ...r, rx: r.rx * 1.12, ry: r.ry, ryT: r.ryT != null ? r.ryT * 1.07 : undefined, ryB: r.ryB != null ? r.ryB * 1.08 : undefined })), { seg: 24, sub: 2 });
+    ].map((r, i) => ({ ...r, rx: r.rx * (i < 11 ? 1.25 : 1.14), ry: r.ry, ryT: r.ryT != null ? r.ryT * 1.1 : undefined, ryB: r.ryB != null ? r.ryB * 1.13 : undefined })), { seg: 24, sub: 2 }); // gövde dolgun, boyun biraz daha ince
     // Kuyruk: kalın tüylü, uca doğru hafif incelen, ucu yuvarlak
     const tr = [{ p: [0, 0.232, -0.185], rx: 0.018, ry: 0.018, w: w1('hips') }];
     for (let k = 0; k < NT; k++) {
-      const z = -0.2 - TL * k, r = 0.0195 - 0.006 * k / NT;
+      const z = -0.2 - TL * k, r = 0.021 - 0.0055 * k / NT;
       tr.push({ p: [0, 0.235, z], rx: r, ry: r, w: k ? w2('t' + (k - 1), 't' + k, 0.5) : w2('hips', 't0', 0.5) });
       tr.push({ p: [0, 0.235, z - TL / 2], rx: r - 0.0003, ry: r - 0.0003, w: w1('t' + k) });
     }
@@ -147,7 +147,7 @@
         { p: [fx, 0.02, 0.134], rx: 0.0195, ry: 0.019, w: w1('paw' + n) },
         { p: [fx, 0.014, 0.15], rx: 0.021, ry: 0.014, w: w1('paw' + n) },
         { p: [fx, 0.012, 0.164], rx: 0.013, ry: 0.009, w: w1('paw' + n) },
-      ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.18 : 1.2), ry: r.ry * (i < 5 ? 1.12 : 1.18) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
+      ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.32 : 1.42), ry: r.ry * (i < 5 ? 1.22 : 1.36) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
       // Arka bacak: kalça - diz - topuk - parmaklar
       B.loft([
         { p: [hx * 0.9, 0.242, -0.142], rx: 0.014, ry: 0.025, w: w1('hips') },
@@ -162,13 +162,13 @@
         { p: [hx, 0.019, -0.157], rx: 0.0175, ry: 0.017, w: w2('meta' + n, 'toes' + n, 0.5) },
         { p: [hx, 0.013, -0.135], rx: 0.02, ry: 0.013, w: w1('toes' + n) },
         { p: [hx, 0.011, -0.117], rx: 0.012, ry: 0.008, w: w1('toes' + n) },
-      ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.18 : 1.2), ry: r.ry * (i < 5 ? 1.12 : 1.18) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
+      ].map((r, i) => ({ ...r, rx: r.rx * (i < 5 ? 1.32 : 1.42), ry: r.ry * (i < 5 ? 1.22 : 1.36) })), { seg: 14, sub: 3, v0: 0.5, v1: 0.05 });
     }
     // Parmaklar: her patinin ucunda dört küçük yumru
     for (const [s, n] of [[-1, 'L'], [1, 'R']]) for (const [cx, cz, bone] of [[0.042 * s, 0.163, 'paw' + n], [0.05 * s, -0.116, 'toes' + n]]) {
       for (let i = 0; i < 4; i++) {
-        const ox = (i - 1.5) * 0.0115, oz = (i === 0 || i === 3) ? -0.007 : 0;
-        B.blob(d => [cx + ox + d.x * 0.0072, 0.0105 + d.y * 0.0095, cz + oz + d.z * 0.013], { seg: 8, rows: 6, w: w1(bone), uv: [0, 0.05, 1, 0.4] });
+        const ox = (i - 1.5) * 0.0132, oz = (i === 0 || i === 3) ? -0.007 : 0;
+        B.blob(d => [cx + ox + d.x * 0.0083, 0.0115 + d.y * 0.0105, cz + oz + d.z * 0.014], { seg: 8, rows: 6, w: w1(bone), uv: [0, 0.05, 1, 0.4] });
       }
     }
     const body = B.build('seleBody', scene, { skeleton: skel, material: fur });
@@ -195,16 +195,20 @@
 
     // ---------- Kafa ----------
     const headN = new BABYLON.TransformNode('seleHead', scene);
-    headN.parent = J.head.node; headN.position.set(0, 0.018, 0.034);
+    headN.parent = J.head.node; headN.position.set(0, 0.02, 0.036);
+    headN.scaling.setAll(1.1); // fotoğraflara göre kafa gövdeye oranla daha büyük
     const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
-    const HA = 0.057, HB = 0.047, HC = 0.053;
-    const bumps = [
-      [[0, -0.42, 0.9], 0.0165, 0.4],                                          // burun-ağız çıkıntısı
-      [[0.42, -0.5, 0.75], 0.0055, 0.28], [[-0.42, -0.5, 0.75], 0.0055, 0.28], // bıyık yastıkları
-      [[0.95, -0.35, 0.2], 0.007, 0.5], [[-0.95, -0.35, 0.2], 0.007, 0.5],     // yanaklar
-      [[0.43, 0.1, 0.9], -0.0035, 0.2], [[-0.43, 0.1, 0.9], -0.0035, 0.2],     // göz çukurları
-      [[0, 0.3, 0.95], 0.002, 0.3],                                            // alın
-      [[0, 1, 0], -0.003, 0.5],                                                // kulak arası düzlük
+    const HA = 0.06, HB = 0.047, HC = 0.054;
+    const bumps = [ // [yön, yükseklik (m), genişlik (rad)] — fotoğraflardaki yüz yapısına göre
+      [[0, -0.4, 0.92], 0.015, 0.36],                                           // burun-ağız çıkıntısı (kısa ve geniş)
+      [[0.3, -0.46, 0.84], 0.0085, 0.2], [[-0.3, -0.46, 0.84], 0.0085, 0.2],   // dolgun bıyık yastıkları
+      [[0, -0.78, 0.63], 0.004, 0.25],                                          // çene
+      [[0.95, -0.32, 0.25], 0.008, 0.5], [[-0.95, -0.32, 0.25], 0.008, 0.5],   // geniş yanaklar
+      [[0.43, 0.1, 0.9], -0.0055, 0.2], [[-0.43, 0.1, 0.9], -0.0055, 0.2],     // göz çukurları
+      [[0.42, 0.37, 0.83], 0.0035, 0.2], [[-0.42, 0.37, 0.83], 0.0035, 0.2],   // kaş çıkıntıları
+      [[0, -0.05, 1], 0.004, 0.13],                                             // burun kemeri
+      [[0, 0.5, 0.87], -0.0022, 0.16],                                          // alın ortasındaki hafif oluk
+      [[0, 1, 0], -0.004, 0.5],                                                 // kulak arası düzlük
     ].map(b => [nrm(b[0]), b[1], b[2]]);
     function surf(d) {
       let r = 1 / Math.sqrt((d[0] / HA) ** 2 + (d[1] / HB) ** 2 + (d[2] / HC) ** 2);
@@ -219,14 +223,14 @@
       const m = k.build(name, scene, { material }); m.parent = parent; meshes.push(m); return m;
     };
     const kS = new KG.MeshKit();
-    kS.blob(d => surf([d.x, d.y, d.z]), { seg: 34, rows: 20, axis: 'z' });
+    kS.blob(d => surf([d.x, d.y, d.z]), { seg: 44, rows: 26, axis: 'z' });
     const skull = kS.build('seleSkull', scene, { material: furHead });
     skull.parent = headN; meshes.push(skull);
     // r: [x, y, z yarıçapları, isteğe bağlı: aşağı doğru daralma]
     const ell = (name, pos, r, material, parent) => part(k => k.blob(d => [pos[0] + d.x * r[0] * (r[3] ? 1 + r[3] * d.y : 1), pos[1] + d.y * r[1], pos[2] + d.z * r[2]], { seg: 12, rows: 8 }), name, material, parent);
     // Burun (koyu deri, aşağı doğru daralan üçgen), alt çene ve dil
     const np = surf(nrm([0, -0.19, 0.98]));
-    ell('seleNose', [0, np[1] + 0.001, np[2] - 0.0032], [0.0088, 0.0058, 0.005, 0.45], noseM, headN);
+    ell('seleNose', [0, np[1] + 0.001, np[2] - 0.0032], [0.0108, 0.0072, 0.0058, 0.5], noseM, headN);
     const jaw = new BABYLON.TransformNode('seleJaw', scene);
     jaw.parent = headN; jaw.position.set(0, -0.026, 0.008);
     ell('seleJawM', [0, -0.009, 0.03], [0.0205, 0.011, 0.025], furHead, jaw);
@@ -249,13 +253,21 @@
     for (const s of [-1, 1]) {
       const ed = nrm([0.43 * s, 0.1, 0.9]), ef = nrm([0.24 * s, 0.03, 0.96]), sp = surf(ed);
       const e = new BABYLON.TransformNode('seleEyeN', scene);
-      e.parent = headN; e.position.set(sp[0] - ef[0] * 0.0072, sp[1] - ef[1] * 0.0072, sp[2] - ef[2] * 0.0072);
-      e.rotation.set(-Math.asin(ef[1]), Math.atan2(ef[0], ef[2]), 0.2 * s);
+      e.parent = headN; e.position.set(sp[0] - ef[0] * 0.0082, sp[1] - ef[1] * 0.0082, sp[2] - ef[2] * 0.0082);
+      e.rotation.set(-Math.asin(ef[1]), Math.atan2(ef[0], ef[2]), 0.3 * s);
       eyeC.push([e.position.x, e.position.y, e.position.z]);
-      part(k => k.cap(0.0125, 1.2, { seg: 22, rows: 6 }), 'seleEyeball', eyeM, e);
+      part(k => k.cap(0.0135, 1.2, { seg: 22, rows: 6 }), 'seleEyeball', eyeM, e);
+      // Badem biçimli göz açıklığı: göz küresini saran koyu kapak, ortasında sivri köşeli delik.
+      // Üst kapak daha basık (gerçek kedi gözünde üst kapak irisin üstünü keser).
+      part(k => k.sheet((a, b) => {
+        const ph = a * Math.PI * 2, c = Math.cos(ph), sn = Math.sin(ph), Rm = 0.0142, hh = sn > 0 ? 0.5 : 0.58;
+        const r0 = 1 / Math.pow(Math.pow(Math.abs(c) / 0.82, 1.5) + Math.pow(Math.abs(sn) / hh, 1.5), 1 / 1.5);
+        const rho = (r0 + (0.985 - r0) * b) * Rm, x = rho * c, y = rho * sn;
+        return [x, y, Math.sqrt(Math.max(1e-10, Rm * Rm - x * x - y * y))];
+      }, 32, 3, [0, 0, 1]), 'seleEyeMask', lidM, e);
       // Göz bebeği: ince yarıktan yuvarlağa beş şekil; ışığa ve heyecana göre biri gösterilir
       const pupils = [0.1, 0.22, 0.4, 0.62, 0.86].map(wf => {
-        const hy = lerp(0.0064, 0.0056, wf), R2 = 0.01256 * 0.01256;
+        const hy = lerp(0.0066, 0.0058, wf), R2 = 0.01357 * 0.01357;
         const pm = part(k => k.sheet((a, b) => {
           const ph = a * Math.PI * 2, px = hy * wf * b * Math.cos(ph), py = hy * b * Math.sin(ph);
           return [px, py, Math.sqrt(R2 - px * px - py * py)];
@@ -264,8 +276,8 @@
       });
       const up = new BABYLON.TransformNode('lidU', scene), lo = new BABYLON.TransformNode('lidL', scene);
       up.parent = e; lo.parent = e;
-      part(k => k.cap(0.0138, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidU', lidM, up);
-      part(k => k.cap(0.0138, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidL', lidM, lo);
+      part(k => k.cap(0.0149, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidU', lidM, up);
+      part(k => k.cap(0.0149, Math.PI / 2, { axis: 'y', seg: 20, rows: 6 }), 'seleLidL', lidM, lo);
       eyes.push({ up, lo, pupils });
     }
     // Kafa kürkü: gözlerin, burnun ve ağzın çevresinde çok kısa, yanaklarda uzun
@@ -275,7 +287,7 @@
       const f = k / NSH;
       const sh = kS.shell('seleHeadFur' + k, scene, (x, y, z, nx, ny, nz) => {
         let L = 0.0055;
-        for (const c of eyeC) L *= lerp(0.08, 1, KG.clamp((Math.hypot(x - c[0], y - c[1], z - c[2]) - 0.016) / 0.02, 0, 1));
+        for (const c of eyeC) L *= lerp(0.08, 1, KG.clamp((Math.hypot(x - c[0], y - c[1], z - c[2]) - 0.018) / 0.02, 0, 1));
         L *= lerp(0.12, 1, KG.clamp((Math.hypot(x - nosePos[0], y - nosePos[1], z - nosePos[2]) - 0.012) / 0.025, 0, 1));
         if (z > 0.03 && y < -0.005) L *= 0.45;
         if (Math.abs(x) > 0.036 && y < 0.005 && z < 0.03) L *= 1.45;
@@ -286,7 +298,7 @@
       sh.parent = headN; shells.push(sh);
     }
     const setLids = open => { // 1 tam açık, 0 kapalı
-      const tu = lerp(-0.75, 0.78, open), tl = lerp(-0.1, 0.62, open);
+      const tu = lerp(-0.75, 0.95, open), tl = lerp(-0.1, 0.85, open);
       for (const e of eyes) { e.up.rotation.x = -tu; e.lo.rotation.x = Math.PI + tl; }
     };
     setLids(1);
@@ -298,7 +310,7 @@
       e.parent = headN; e.position.set(0.037 * s, 0.027, -0.006);
       e.rotation.set(-0.12, 0.4 * s, -0.5 * s);
       const pt = (a, b, off) => {
-        const tt = -0.35 + 1.35 * b, x = (a - 0.5) * 2 * s, hw = 0.027 * (1 - Math.pow(Math.max(0, tt), 1.9)) * (tt < 0 ? 1 + tt * 1.6 : 1);
+        const tt = -0.35 + 1.35 * b, x = (a - 0.5) * 2 * s, hw = 0.028 * (1 - Math.pow(Math.max(0, tt), 2.4)) * (tt < 0 ? 1 + tt * 1.6 : 1);
         const cup = 0.0095 * (1 - x * x) * (1 - 0.55 * Math.max(0, tt));
         return [x * hw, tt * 0.055, -cup + 0.006 * Math.max(0, tt) + off];
       };
@@ -321,7 +333,7 @@
       for (let k = 0; k < 2; k++) lines.push([V(bd[0], bd[1], bd[2]), V(bd[0] + s * (0.008 + k * 0.005), bd[1] + 0.014, bd[2] + 0.01), V(bd[0] + s * (0.014 + k * 0.01), bd[1] + 0.026 - k * 0.003, bd[2] + 0.012)]);
     }
     const whisk = BABYLON.MeshBuilder.CreateLineSystem('seleWhisk', { lines }, scene);
-    whisk.color = new BABYLON.Color3(0.95, 0.95, 0.93); whisk.alpha = 0.36; whisk.parent = headN; whisk.isPickable = false;
+    whisk.color = new BABYLON.Color3(0.95, 0.95, 0.93); whisk.alpha = 0.26; whisk.parent = headN; whisk.isPickable = false;
 
     // Kürkte üstten gelen parıltı: yalnızca Sele'yi aydınlatan yumuşak ışık (pencere ışığı gibi mavimsi)
     const sheen = new BABYLON.HemisphericLight('seleSheen', new BABYLON.Vector3(0.25, 1, 0.45), scene);

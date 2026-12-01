@@ -59,7 +59,7 @@
     }
   };
   // Siyah kürk: tam siyah değil; kahve-siyah zemin, tel tel açık/koyu kıllar, güneşte kızıla çalan lekeler.
-  function coatBase(ctx, w, h, seed) {
+  function coatBase(ctx, w, h, seed, whites) {
     const R = KG.rng(seed);
     ctx.fillStyle = '#1c1512'; ctx.fillRect(0, 0, w, h); // sıcak kahve-siyah: güneş vurunca kızıla çalar
     for (let i = 0; i < 14; i++) {
@@ -69,11 +69,11 @@
     }
     for (let i = 0; i < w * h / 16; i++) {
       const x = R() * w, y = R() * h, len = 5 + R() * 16, k = R();
-      ctx.strokeStyle = k < 0.45 ? 'rgba(0,0,0,0.3)' : k < 0.9 ? 'rgba(92,82,78,0.16)' : 'rgba(150,140,132,0.14)';
+      ctx.strokeStyle = k < 0.45 ? 'rgba(0,0,0,0.3)' : k < 0.9 ? 'rgba(92,82,78,0.1)' : 'rgba(150,140,132,0.07)'; // hafif: kürk "karlı" görünmesin
       ctx.lineWidth = 0.7 + R() * 0.6;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 2, y + len); ctx.stroke();
     }
-    for (let i = 0; i < w * h / 9000; i++) {
+    for (let i = 0; i < (whites ? w * h / 16000 : 0); i++) { // tek tük beyaz kıl: yalnızca gövdede
       const x = R() * w, y = R() * h;
       ctx.strokeStyle = `rgba(215,210,200,${0.3 + R() * 0.35})`; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 4, y + 12 + R() * 22); ctx.stroke();
@@ -93,7 +93,7 @@
   };
   // Gövde: göğüste küçük beyaz tutam (u = 0.5 karın/göğüs çizgisi, v ≈ 0.82 boyun altı)
   D.furCoat = function (ctx, w, h) {
-    const R = coatBase(ctx, w, h, 31), cx = 0.5 * w, cy = (1 - 0.82) * h;
+    const R = coatBase(ctx, w, h, 31, true), cx = 0.5 * w, cy = (1 - 0.82) * h;
     const hair = (x, y, al, len) => {
       ctx.strokeStyle = `rgba(${228 + R() * 22 | 0},${224 + R() * 22 | 0},${214 + R() * 22 | 0},${al})`;
       ctx.lineWidth = 0.8 + R();
@@ -153,7 +153,7 @@
     const R = KG.rng(14);
     ctx.fillStyle = '#141010'; ctx.fillRect(0, 0, w, h);
     const g = ctx.createRadialGradient(w * 0.5, h * 0.62, 0, w * 0.5, h * 0.62, w * 0.5);
-    g.addColorStop(0, '#6a4a48'); g.addColorStop(0.55, '#553837'); g.addColorStop(1, 'rgba(20,16,16,0)');
+    g.addColorStop(0, '#80595a'); g.addColorStop(0.55, '#5c3d3c'); g.addColorStop(1, 'rgba(20,16,16,0)');
     ctx.save(); ctx.translate(w * 0.5, h * 0.62); ctx.scale(0.74, 1.25); ctx.translate(-w * 0.5, -h * 0.62);
     ctx.fillStyle = g; ctx.fillRect(-w, -h, w * 3, h * 3); ctx.restore();
     const g2 = ctx.createRadialGradient(w * 0.5, h * 0.95, 0, w * 0.5, h * 0.95, w * 0.42);
