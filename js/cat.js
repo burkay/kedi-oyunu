@@ -325,7 +325,7 @@
     // ---------- Canlandırma ----------
     let phase = 0, t = 0, walkW = 0, sit = 0, lie = 0, air = 0, dk = 0, turn = 0, lastYaw = null;
     let blinkT = 2 + Math.random() * 3, blink = 0, lidNow = 1, earT = 3;
-    let strW = 0, rollW = 0, fallW = 0, bodyPitch = 0, tyS = 0, tyV = 0, tpS = 0, tpV = 0;
+    let greetW = 0, strW = 0, rollW = 0, fallW = 0, bodyPitch = 0, tyS = 0, tyV = 0, tpS = 0, tpV = 0;
     let lickW = 0, lookW = 0, lookYaw = 0, lookPitch = 0, breathP = 0, pup = 0.25, pupI = -1;
     const legF = n => ({ up: J['up' + n].node, fore: J['fore' + n].node, paw: J['paw' + n].node, jf: J['fore' + n], jp: J['paw' + n] });
     const legH = n => ({ thigh: J['thigh' + n].node, shin: J['shin' + n].node, meta: J['meta' + n].node, toes: J['toes' + n].node });
@@ -478,8 +478,8 @@
       const wander = (Math.sin(t * 0.6) * 0.3 * wSit + Math.sin(t * 0.35) * 0.22 * wLie) * (1 - lookW) * (1 - lick) * (1 - rollW);
       const look = wander + lookYaw + 0.3 * lick + KG.clamp(turn * 0.07, -0.4, 0.4) * walkW;
       const lickBob = lick * (0.5 + 0.07 * Math.sin(t * 9));
-      J.neck.node.rotation.x = -A2 * 0.4 + 0.1 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1 + lookPitch * 0.4 + lickBob * 0.9 + 0.7 * rollW;
-      J.head.node.rotation.x = -A2 * 0.6 - 0.06 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob + 0.5 * rollW;
+      J.neck.node.rotation.x = -A2 * 0.4 + 0.2 * walkW * (1 - air) + dk * 0.55 - mw * 0.18 + wLie * -0.12 - air * 0.1 + lookPitch * 0.4 + lickBob * 0.9 + 0.7 * rollW;
+      J.head.node.rotation.x = -A2 * 0.6 - 0.14 * walkW * (1 - air) + dk * 0.5 - mw * 0.22 + wLie * 0.1 + lookPitch * 0.6 + lickBob + 0.5 * rollW;
       J.neck.node.rotation.y = look * 0.5 + 0.04 * amb * g2; J.head.node.rotation.y = look * 0.5 + Math.sin(t * 1.7) * 0.04;
       J.head.node.rotation.z = Math.sin(t * 0.4) * 0.07 * wSit * (1 - lick) - 0.25 * lick - 0.7 * rollW;
       J.neck.node.rotation.z = -0.5 * rollW; // sırtüstüyken kafa yana döner, kameraya bakar
@@ -506,12 +506,14 @@
       const sdt = Math.min(dt, 0.033);
       tyV += ((KG.clamp(-turn * 0.16, -0.7, 0.7) - tyS) * 60 - tyV * 7) * sdt; tyS += tyV * sdt;
       tpV += ((KG.clamp(vy * 0.1, -0.5, 0.5) - tpS) * 70 - tpV * 8) * sdt; tpS += tpV * sdt;
+      greetW += ((st.greet && !moving ? 1 : 0) - greetW) * k(2.5);
+      const gr = greetW * wStand * (1 - air);
       for (let i = 0; i < NT; i++) {
         const nd = tail[i], f = i / (NT - 1);
         nd.rotation.x = i === 0
-          ? lerp(lerp(0.3, 1.0, walkW * (1 - 0.5 * run)), 0.25, air) * wStand + 0.1 * wSit - 0.2 * wLie + 0.55 * strW - 0.1 * rollW
-          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * down - tpS * (0.1 + 0.25 * f);
-        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * down + Math.sin(t * 2.6 - i * 0.5) * 0.2 * rollW + tyS * (0.08 + 0.3 * f);
+          ? lerp(lerp(0.3, 1.0, walkW * (1 - 0.5 * run)), 0.25, air) * wStand + 0.1 * wSit - 0.2 * wLie + 0.55 * strW - 0.1 * rollW + 0.75 * gr
+          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * down - tpS * (0.1 + 0.25 * f) + gr * (f > 0.7 ? -0.42 : 0.1);
+        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * down + Math.sin(t * 2.6 - i * 0.5) * 0.2 * rollW + tyS * (0.08 + 0.3 * f) + gr * Math.sin(t * 1.3 - i * 0.7) * 0.16;
       }
       const L = st.land || 0;
       root.scaling.set(1 + 0.08 * L, 1 - 0.18 * L, 1 + 0.08 * L);

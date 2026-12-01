@@ -21,6 +21,33 @@
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noise = buf;
       this.ambience();
+      this.loadSamples();
+    },
+    // Sele'nin gerçek ses kayıtları (kullanıcının videolarından kesildi, audio/ klasöründe).
+    samples: {},
+    loadSamples() {
+      const files = { short: 'audio/meow_short.mp3', chirp: 'audio/meow_chirp.mp3', long: 'audio/meow_long.mp3' };
+      for (const k in files) {
+        fetch(files[k]).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+          .then(b => this.ctx.decodeAudioData(b, buf => { this.samples[k] = buf; }, () => { }))
+          .catch(() => { });
+      }
+    },
+    playSample(k, rate, gain) {
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+      s.buffer = this.samples[k]; s.playbackRate.value = rate; g.gain.value = gain;
+      s.connect(g); g.connect(this.master); s.start();
+      return s.buffer.duration / rate;
+    },
+    // Miyav: önce gerçek kayıtlar (her seferinde hızı biraz değişir, aynı ses tekrar etmesin diye).
+    // type 'trill': selamlama ("mrrp"). Kayıtlar yüklenemediyse kodla üretilen sese düşer. Dönen değer: süre (sn).
+    meow(type) {
+      if (!this.ctx) return 0.6;
+      const has = k => !!this.samples[k], r = Math.random();
+      let k = type === 'trill' ? 'chirp' : r < 0.6 ? 'short' : r < 0.8 ? 'long' : 'chirp';
+      if (!has(k)) k = ['short', 'chirp', 'long'].find(has);
+      if (!k) return this.meowSynth(type);
+      return this.playSample(k, 0.92 + Math.random() * 0.16, k === 'long' ? 0.75 : 1);
     },
     resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
     _noise() { const s = this.ctx.createBufferSource(); s.buffer = this.noise; return s; },
@@ -42,7 +69,7 @@
     //  - nefes: aynı filtrelerden geçen hafif hışırtı, başta ve sonda daha belirgin
     // Türler: 'meow' (normal), 'long' (ısrarcı, uzun), 'short' (kısa "mek"), 'trill' (selamlama: "mrrp", dalgalı ve yükselen).
     // Sele genç bir dişi kedi: ses ince (temel frekans 520-820 Hz). Dönen değer: süre (sn).
-    meow(type) {
+    meowSynth(type) {
       const c = this.ctx; if (!c) return 0.6;
       type = type || (Math.random() < 0.55 ? 'meow' : Math.random() < 0.5 ? 'short' : 'long');
       const t = c.currentTime + 0.01, p = 0.92 + Math.random() * 0.2;

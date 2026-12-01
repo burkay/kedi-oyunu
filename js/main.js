@@ -310,7 +310,7 @@
     const cvy = (cat.pos.y - lastCat.y) / Math.max(dt, 1e-3), cvh = Math.hypot(cat.pos.x - lastCat.x, cat.pos.z - lastCat.z) / Math.max(dt, 1e-3);
     lastCat.copyFrom(cat.pos);
     catVis.update(dt, {
-      look, happy: happyT > 0, vy: cvy, vh: cvh, meowDur, swatSide,
+      look, happy: happyT > 0, greet: nearBasak(1.6), vy: cvy, vh: cvh, meowDur, swatSide,
       speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
       swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
     });
