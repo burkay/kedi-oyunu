@@ -61,10 +61,10 @@
   // Siyah kürk: tam siyah değil; kahve-siyah zemin, tel tel açık/koyu kıllar, güneşte kızıla çalan lekeler.
   function coatBase(ctx, w, h, seed) {
     const R = KG.rng(seed);
-    ctx.fillStyle = '#1a1615'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1c1512'; ctx.fillRect(0, 0, w, h); // sıcak kahve-siyah: güneş vurunca kızıla çalar
     for (let i = 0; i < 14; i++) {
       const x = R() * w, y = R() * h, r = w * (0.12 + R() * 0.2), g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, R() < 0.6 ? 'rgba(58,36,22,0.16)' : 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      g.addColorStop(0, R() < 0.65 ? 'rgba(66,38,20,0.22)' : 'rgba(0,0,0,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     }
     for (let i = 0; i < w * h / 16; i++) {
@@ -94,17 +94,32 @@
   // Gövde: göğüste küçük beyaz tutam (u = 0.5 karın/göğüs çizgisi, v ≈ 0.82 boyun altı)
   D.furCoat = function (ctx, w, h) {
     const R = coatBase(ctx, w, h, 31), cx = 0.5 * w, cy = (1 - 0.82) * h;
-    for (let i = 0; i < 150; i++) {
-      const a = R() * Math.PI * 2, rr = Math.sqrt(R()), x = cx + Math.cos(a) * rr * w * 0.028, y = cy + Math.sin(a) * rr * h * 0.026;
-      ctx.strokeStyle = `rgba(${225 + R() * 25 | 0},${220 + R() * 25 | 0},${210 + R() * 25 | 0},${0.35 + 0.5 * (1 - rr)})`;
+    const hair = (x, y, al, len) => {
+      ctx.strokeStyle = `rgba(${228 + R() * 22 | 0},${224 + R() * 22 | 0},${214 + R() * 22 | 0},${al})`;
       ctx.lineWidth = 0.8 + R();
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 3, y + 4 + R() * 9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (R() - 0.5) * 4, y + len); ctx.stroke();
+    };
+    // çekirdek: yatay hilal (ortada kalın, uçlara doğru incelen)
+    for (let i = 0; i < 150; i++) {
+      const u = (R() * 2 - 1), x = cx + u * w * 0.04, t = 1 - u * u, y = cy + (R() - 0.5) * h * 0.034 * t - h * 0.004 * t;
+      hair(x, y, 0.3 + 0.5 * t * R(), 4 + R() * 8 * t);
+    }
+    // dağınık uzun beyaz kıllar: tutamın çevresinde ve altında (göğse doğru)
+    for (let i = 0; i < 26; i++) {
+      const a = R() * Math.PI * 2, rr = 0.5 + R() * 0.8;
+      hair(cx + Math.cos(a) * rr * w * 0.05, cy + Math.abs(Math.sin(a)) * rr * h * 0.045, 0.14 + R() * 0.22, 7 + R() * 12);
     }
   };
   // Kafa: burun ön kutupta (v = 1, tuvalin üstü), teller burundan geriye akar.
   // Ağız çevresi hafif gri, gözle kulak arasında seyrek tüylü açık bölgeler.
   D.furHead = function (ctx, w, h) {
     coatBase(ctx, w, h, 32);
+    // Alında çok hafif "hayalet" çizgiler (siyah kedilerde güneşte beliren tekir izi): gözlerin arasından tepeye
+    for (const dx of [-0.034, -0.012, 0.012, 0.034]) {
+      const x = (0.5 + dx) * w, g0 = ctx.createLinearGradient(0, 0.2 * h, 0, 0.42 * h);
+      g0.addColorStop(0, 'rgba(78,62,52,0)'); g0.addColorStop(0.4, 'rgba(78,62,52,0.2)'); g0.addColorStop(1, 'rgba(78,62,52,0)');
+      ctx.fillStyle = g0; ctx.fillRect(x - w * 0.005, 0.2 * h, w * 0.01, 0.22 * h);
+    }
     const g = ctx.createLinearGradient(0, 0, 0, h * 0.2);
     g.addColorStop(0, 'rgba(96,88,86,0.3)'); g.addColorStop(1, 'rgba(96,88,86,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h * 0.2);

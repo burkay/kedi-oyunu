@@ -231,6 +231,12 @@
     jaw.parent = headN; jaw.position.set(0, -0.026, 0.008);
     ell('seleJawM', [0, -0.009, 0.03], [0.0205, 0.011, 0.025], furHead, jaw);
     ell('seleTongue', [0, -0.003, 0.03], [0.013, 0.006, 0.02], mouthM, jaw);
+    // Köpek dişleri: ağız kapalıyken içeride, miyavlayınca görünür (alttakiler çeneyle iner)
+    const toothM = mat('seleTooth', '#ece6d8', { spec: 0.3 });
+    for (const s of [-1, 1]) {
+      ell('seleToothLo', [0.0075 * s, 0.003, 0.047], [0.0016, 0.0042, 0.0016], toothM, jaw);
+      ell('seleToothUp', [0.0085 * s, -0.031, 0.05], [0.0017, 0.0048, 0.0017], toothM, headN);
+    }
     // Ağız çizgisi: burnun altından inen çizgi ve iki yana kıvrılan üst dudak (kedi yüzünü okunur kılar)
     const lipP = d => { const q = surf(nrm(d)); return V(q[0] * 1.03, q[1] * 1.03, q[2] * 1.03); };
     const lipTubes = [BABYLON.MeshBuilder.CreateTube('lip', { path: [lipP([0, -0.27, 0.96]), lipP([0, -0.4, 0.92])], radius: 0.0007, tessellation: 5 }, scene)];
@@ -305,16 +311,17 @@
     const lines = [];
     for (const s of [-1, 1]) {
       const pd = surf(nrm([0.4 * s, -0.5, 0.77]));
-      for (let k = 0; k < 6; k++) {
-        const a = [pd[0] + (k % 2) * 0.003 * s, pd[1] + (k - 2.5) * 0.0022, pd[2] - (k % 2) * 0.003], f = (k - 2.5) / 2.5;
-        const len = 0.068 + 0.012 * (1 - Math.abs(f));
-        lines.push([V(a[0], a[1], a[2]), V(a[0] + s * len * 0.5, a[1] + f * 0.008 + 0.002, a[2] + 0.008), V(a[0] + s * len, a[1] + f * 0.024 - 0.006, a[2] - 0.004)]);
+      for (let k = 0; k < 9; k++) { // fotoğraflardaki gibi uzun, aşağı doğru kavisli
+        const a = [pd[0] + (k % 3) * 0.0025 * s, pd[1] + (k - 4) * 0.0017, pd[2] - (k % 3) * 0.0025], f = (k - 4) / 4;
+        const len = 0.08 + 0.02 * (1 - Math.abs(f));
+        lines.push([V(a[0], a[1], a[2]), V(a[0] + s * len * 0.45, a[1] + f * 0.008 + 0.001, a[2] + 0.01),
+          V(a[0] + s * len * 0.8, a[1] + f * 0.02 - 0.008, a[2] + 0.004), V(a[0] + s * len, a[1] + f * 0.028 - 0.02, a[2] - 0.006)]);
       }
       const bd = surf(nrm([0.36 * s, 0.42, 0.83]));
       for (let k = 0; k < 2; k++) lines.push([V(bd[0], bd[1], bd[2]), V(bd[0] + s * (0.008 + k * 0.005), bd[1] + 0.014, bd[2] + 0.01), V(bd[0] + s * (0.014 + k * 0.01), bd[1] + 0.026 - k * 0.003, bd[2] + 0.012)]);
     }
     const whisk = BABYLON.MeshBuilder.CreateLineSystem('seleWhisk', { lines }, scene);
-    whisk.color = new BABYLON.Color3(0.95, 0.95, 0.93); whisk.alpha = 0.42; whisk.parent = headN; whisk.isPickable = false;
+    whisk.color = new BABYLON.Color3(0.95, 0.95, 0.93); whisk.alpha = 0.36; whisk.parent = headN; whisk.isPickable = false;
 
     // Kürkte üstten gelen parıltı: yalnızca Sele'yi aydınlatan yumuşak ışık (pencere ışığı gibi mavimsi)
     const sheen = new BABYLON.HemisphericLight('seleSheen', new BABYLON.Vector3(0.25, 1, 0.45), scene);
@@ -461,7 +468,7 @@
       // Süpürme: uzanmış bacak omuzdan yana savrulur: önce dışa açılır, sonra hızla karşı tarafa geçer
       FL.up.rotation.y = swSide < 0 ? -swQ * 0.8 * sw : 0; FR.up.rotation.y = swSide > 0 ? swQ * 0.8 * sw : 0;
       setHind(HL, Hy, Hz, tHL[0], tHL[1], aH, tHL[2], tHL[3]); setHind(HR, Hy, Hz, tHR[0], tHR[1], aH, tHR[2], tHR[3]);
-      const splay = 0.3 * (wSit + wLie); // otururken dizler dışa açılır
+      const splay = 0.42 * wSit + 0.3 * wLie; // otururken dizler dışa açılır, kalça armut gibi genişler
       HL.thigh.rotation.y = -splay; HR.thigh.rotation.y = splay;
       // Sırtüstüyken bacaklar havada: ön patiler göğse kıvrık, arka bacaklar açık ve uzanmış
       const wg = Math.sin(t * 3.1);
