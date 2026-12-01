@@ -21,8 +21,8 @@
 
   // ---------- Işıklar: bulutlu gün ışığı ----------
   const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0.2, 1, 0.3), scene);
-  hemi.intensity = 0.62; hemi.diffuse = new BABYLON.Color3(1, 0.98, 0.95);
-  hemi.groundColor = new BABYLON.Color3(0.42, 0.38, 0.34); hemi.specular = new BABYLON.Color3(0.08, 0.08, 0.08);
+  hemi.intensity = 0.68; hemi.diffuse = new BABYLON.Color3(1, 0.98, 0.95);
+  hemi.groundColor = new BABYLON.Color3(0.56, 0.52, 0.47); hemi.specular = new BABYLON.Color3(0.08, 0.08, 0.08);
   const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.3, -0.55, -0.78), scene);
   sun.position = new BABYLON.Vector3(4, 7, 9); sun.intensity = 0.9;
   sun.diffuse = new BABYLON.Color3(1, 0.97, 0.92); sun.specular = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -59,6 +59,10 @@
   sg.usePercentageCloserFiltering = true;
   sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_MEDIUM;
   sg.bias = 0.0015; sg.normalBias = 0.015; sg.setDarkness(0.25);
+  if (!isTouch) { // PC: eşyaya yakınken keskin, uzaklaştıkça yumuşayan gölge (gerçek güneş gölgesi gibi)
+    sg.useContactHardeningShadow = true; sg.contactHardeningLightSizeUVRatio = 0.03;
+    sg.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
+  }
   apt.statics.forEach(s => { s.mesh.receiveShadows = true; if (s.cast) sg.addShadowCaster(s.mesh, false); });
   catVis.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
   catVis.shells.forEach(m => { m.receiveShadows = true; }); // tüy katmanları gölge düşürmez, yalnızca alır
@@ -66,12 +70,38 @@
   const basak = KG.createBasak(scene, world);
   basak.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; });
   apt.pushables.forEach(p => p.meshes.forEach(m => { sg.addShadowCaster(m, false); m.receiveShadows = true; }));
+  apt.toy.meshes.forEach(m => sg.addShadowCaster(m, false));
+  const toy = new KG.Pendulum(apt.toy.pivot, apt.toy.len); // kedi ağacındaki ipli top
+
+  // ---------- Yansımalar ----------
+  // Odanın ortasından bir kez küp harita çekilir; parlak yüzeyler (parke, mutfak dolapları, inox, TV,
+  // sehpa) pencereleri ve odayı yansıtır. Kutu izdüşümlü olduğu için yansıma yerinde durur. Çalışırken bedeli yok denecek kadar az.
+  const probe = new BABYLON.ReflectionProbe('roomProbe', isTouch ? 128 : 256, scene);
+  probe.position.set(-0.6, 1.35, -0.15);
+  apt.statics.forEach(s => probe.renderList.push(s.mesh)); probe.renderList.push(apt.sky);
+  probe.refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+  probe.cubeTexture.boundingBoxSize = new BABYLON.Vector3(8.0, 2.7, 6.7);
+  probe.cubeTexture.boundingBoxPosition = new BABYLON.Vector3(-0.6, 1.35, -0.15);
+  scene.customRenderTargets.push(probe.cubeTexture); // henüz hiçbir malzeme kullanmadığı için elle sıraya al
+  probe.cubeTexture.onAfterUnbindObservable.addOnce(() => {
+    scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(probe.cubeTexture), 1);
+    // [malzeme, yandan bakınca yansıma, dik bakınca yansıma, bulanıklık]
+    const M = apt.mats, list = [[M.floor, 0.34, 0.03, 3], [M.kGrey, 0.42, 0.06, 1.5], [M.kGrey2, 0.42, 0.06, 1.5], [M.kTop, 0.35, 0.04, 2], [M.steel, 0.8, 0.28, 1.5],
+      [M.screen, 0.7, 0.12, 0.4], [M.hob, 0.7, 0.12, 0.4], [M.splash, 0.6, 0.1, 0.8], [M.black, 0.3, 0.03, 2], [M.sbGrey, 0.22, 0.02, 3], [M.oak, 0.22, 0.015, 3.5]];
+    for (const [m, side, front, rough] of list) {
+      m.reflectionTexture = probe.cubeTexture; m.roughness = rough;
+      m.reflectionFresnelParameters = new BABYLON.FresnelParameters();
+      m.reflectionFresnelParameters.leftColor = new BABYLON.Color3(side, side, side);
+      m.reflectionFresnelParameters.rightColor = new BABYLON.Color3(front, front, front);
+      m.reflectionFresnelParameters.power = 3; m.reflectionFresnelParameters.bias = 0.02;
+    }
+  });
 
   // ---------- Kalite ----------
   // Varsayılan her cihazda "Yüksek" (gölge + bloom + FXAA). Oyuncunun seçimi hatırlanır.
   // Telefonda kare hızı düşerse efektler kapanmaz; onun yerine çözünürlük kademeli düşürülür (aşağıda).
   const saved = localStorage.getItem('kg.quality');
-  let high = saved ? saved === 'high' : true, pipeline = null;
+  let high = saved ? saved === 'high' : true, pipeline = null, ssao = null;
   const dpr = window.devicePixelRatio || 1;
   let resMax = Math.min(dpr, 2), res = resMax; // render çözünürlüğü = CSS piksel × res
   function applyRes() { engine.setHardwareScalingLevel(1 / res); }
@@ -102,8 +132,15 @@
     sun.shadowEnabled = high;
     catVis.setFur(high); // tüy katmanları yalnızca yüksek kalitede
     setupMirror();
+    // Köşelerde ve eşya diplerinde yumuşak gölge (ortam kapatması). Yalnızca PC'de ve yüksek kalitede.
+    if (high && !isTouch && !ssao && BABYLON.SSAO2RenderingPipeline && BABYLON.SSAO2RenderingPipeline.IsSupported) {
+      if (pipeline) { pipeline.dispose(); pipeline = null; } // sıra önemli: önce gölge, sonra parlama/kenar yumuşatma
+      ssao = new BABYLON.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [rig.cam]);
+      ssao.radius = 0.8; ssao.totalStrength = 1.0; ssao.base = 0.12; ssao.samples = 12; ssao.maxZ = 30; ssao.expensiveBlur = true;
+    } else if (!high && ssao) { ssao.dispose(); ssao = null; }
     if (high && !pipeline) {
       pipeline = new BABYLON.DefaultRenderingPipeline('pp', true, scene, [rig.cam]);
+      if (!isTouch) pipeline.samples = 4;
       pipeline.fxaaEnabled = true;
       pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.82; pipeline.bloomWeight = 0.25;
       pipeline.bloomKernel = isTouch ? 24 : 48; pipeline.bloomScale = 0.5;
@@ -119,11 +156,12 @@
   function toast(msg, sec) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = sec || 2; }
   // ---------- Görevler ----------
   // Her eşya bir görev + birkaç keşif görevi. Görev hapına basınca kalan/tamamlanan listesi açılır.
-  const tasks = apt.pushables.map(p => ({ key: p, text: p.task, done: false }))
+  const tasks = apt.pushables.filter(p => !p.noTask).map(p => ({ key: p, text: p.task, done: false }))
     .concat([
       { key: 'drink', text: 'Çeşmeden su iç', done: false },
       { key: 'tree', text: 'Kedi ağacının tepesine çık', done: false },
       { key: 'fridge', text: 'Buzdolabının üstüne çık', done: false },
+      { key: 'toy', text: 'Kedi ağacındaki topa vur', done: false },
       { key: 'mirror', text: 'Aynada kendine bak', done: false },
       { key: 'basakMeow', text: "Başak'a miyavla", done: false },
       { key: 'pet', text: 'Başak seni sevsin (yanında pati)', done: false },
@@ -156,6 +194,8 @@
     if (!$('objWrap').contains(e.target)) { $('tasks').classList.add('hidden'); $('objWrap').classList.remove('open'); }
   }, true);
 
+  let toyCool = 0;
+  function onHit(a, b, v) { if (a.clink || b.clink) KG.Audio.clink(Math.min(0.6, v * 0.25)); else KG.Audio.thud(Math.min(0.5, v * 0.2)); }
   function onLand(p, fall, g) {
     if (p.floorItem) fall = Math.max(fall, 0.35); // yerdeki eşya devrilince de ses çıksın
     if (fall > 0.08) { if (p.clink) KG.Audio.clink(Math.min(1, fall)); else KG.Audio.thud(Math.min(1, fall * 0.8)); }
@@ -196,6 +236,7 @@
 
   // ---------- Oyun döngüsü ----------
   let fpsT = 0, resT = 0, resN = 0, mirrorT = 0, lapT = 0, warm = 0, happyT = 0;
+  const lastCat = cat.pos.clone();
   const nearBasak = r => Math.hypot(cat.pos.x - basak.center.x, cat.pos.z - basak.center.z) < r + 0.35 && cat.pos.y > -0.01 && cat.pos.y < 0.8
     && Math.abs(cat.pos.z - basak.center.z) < r;
   engine.runRenderLoop(() => {
@@ -214,7 +255,12 @@
       else if (e === 'land') KG.Audio.pat();
       else if (e === 'swat') {
         const hit = KG.catSwat(cat, apt.pushables, world);
+        const tb = toy.ball;
         if (hit) KG.Audio.swish();
+        else if (Math.hypot(tb.x - cat.pos.x, tb.z - cat.pos.z) < 0.5 && tb.y > cat.pos.y - 0.05 && tb.y < cat.pos.y + 0.6) {
+          toy.hit(Math.sin(cat.yaw), Math.cos(cat.yaw), 1.5); KG.Audio.swish(); toyCool = 0.4;
+          if (!completeTask('toy', 'Pat! Top sallanıyor 🧶')) toast('Pat!', 1);
+        }
         else if (nearBasak(0.95)) { // Başak'ın yanında pati: sevilir, mırlar
           basak.pet(2.4); KG.Audio.purr(2.2); happyT = 3.2; // sevilince sırtüstü döner
           if (!completeTask('pet', 'Başak seni sevdi 💕 Mırr…')) toast('Başak seni sevdi 💕 Mırr…', 2);
@@ -238,7 +284,11 @@
     if (onLap && lapT > 1) basak.pet(0.2);
     basak.update(dt, cat);
     KG.catPush(cat, apt.pushables);
-    KG.updatePushables(world, apt.pushables, dt, onLand);
+    KG.updatePushables(world, apt.pushables, dt, onLand, onHit);
+    // İpli top: Sele değince itilir, sonra kendi kendine sallanır
+    toy.update(dt); toyCool -= dt;
+    { const tb = toy.ball, dx = tb.x - cat.pos.x, dz = tb.z - cat.pos.z, d = Math.hypot(dx, dz);
+      if (toyCool <= 0 && d < 0.17 && d > 1e-3 && tb.y > cat.pos.y - 0.03 && tb.y < cat.pos.y + 0.4) { toy.hit(dx / d, dz / d, 0.5 + cat.speed * 0.5); toyCool = 0.35; } }
 
     catVis.root.position.copyFrom(cat.pos);
     catVis.root.rotation.y = cat.yaw;
@@ -251,8 +301,11 @@
     }
     if (!look && Math.hypot(basak.head.x - cat.pos.x, basak.head.z - cat.pos.z) < 2.2) look = basak.head;
     if (happyT > 0) happyT -= dt;
+    // Zıplama pozu için dikey ve yatay hız (konum farkından: hazır yaylı zıplamada da doğru çıkar)
+    const cvy = (cat.pos.y - lastCat.y) / Math.max(dt, 1e-3), cvh = Math.hypot(cat.pos.x - lastCat.x, cat.pos.z - lastCat.z) / Math.max(dt, 1e-3);
+    lastCat.copyFrom(cat.pos);
     catVis.update(dt, {
-      look, happy: happyT > 0,
+      look, happy: happyT > 0, vy: cvy, vh: cvh,
       speed: cat.speed, airborne: !!cat.jump || !cat.grounded, idle: cat.idle,
       swatT: cat.swatT, meowT: cat.meowT, drinkT: cat.drinkT, land: cat.land
     });

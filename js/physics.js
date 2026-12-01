@@ -254,41 +254,120 @@
   };
 
   // ---------- Devrilebilen eşyalar ----------
-  KG.updatePushables = function (world, list, dt, onLand) {
+  // Durumlar: dik duran, havada takla atan, yatık. Yatık silindirler ve toplar yuvarlanır, eşyalar
+  // birbirine çarpar, yere düşünce seker. Hızlı çarpılan dik silindir (şişe, bardak) devrilir.
+  const Q = BABYLON.Quaternion, AXY = new BABYLON.Vector3(0, 1, 0), AXX = new BABYLON.Vector3(1, 0, 0);
+  const lying = p => p.kind === 'cyl' && !p.upright;
+  const colR = p => lying(p) ? Math.max(p.r, (p.len || 0) * 0.3) : p.r; // çarpışma yarıçapı
+  // Yatık silindir/rulo: ekseni yatay, yuvarlanma yönü p.yaw; p.rollA kendi ekseni etrafındaki dönüş
+  function orient(p) {
+    const n = p.node;
+    if (p.kind === 'ball') { if (!n.rotationQuaternion) n.rotationQuaternion = Q.Identity(); return; }
+    if (lying(p)) n.rotationQuaternion = Q.RotationYawPitchRoll(p.yaw || 0, 0, Math.PI / 2).multiply(Q.RotationAxis(AXY, p.rollA || 0));
+    else if (p.kind === 'roll') n.rotationQuaternion = Q.RotationYawPitchRoll(p.yaw || 0, 0, 0).multiply(Q.RotationAxis(AXX, p.rollA || 0));
+    else n.rotationQuaternion = Q.RotationYawPitchRoll(p.yaw || 0, 0, 0);
+  }
+  function spinWorld(p, vx, vz, ang) { // (vx,vz) yönüne doğru yuvarlanma/takla: eksen hıza dik
+    const sp = Math.hypot(vx, vz); if (sp < 1e-4) return;
+    const n = p.node; if (!n.rotationQuaternion) orient(p);
+    n.rotationQuaternion = Q.RotationAxis(new BABYLON.Vector3(vz / sp, 0, -vx / sp), ang).multiply(n.rotationQuaternion);
+  }
+  function tip(p) { // dik silindiri yatır
+    if (p.kind === 'cyl' && p.upright) { p.upright = false; p.half = p.lieHalf; }
+    const sp = Math.hypot(p.vx, p.vz);
+    p.yaw = sp > 0.1 ? Math.atan2(p.vx, p.vz) : Math.random() * Math.PI * 2; p.rollA = 0; p.tumble = false;
+    orient(p);
+  }
+
+  // onLand(p, düşme yüksekliği, zemin y): ses ve görev sayımı. onHit(a, b, hız): eşyalar çarpışınca.
+  KG.updatePushables = function (world, list, dt, onLand, onHit) {
     for (const p of list) {
       if (p.pullT > 0) p.pullT -= dt;
       if (p.sleep) continue;
-      const n = p.node.position, bottom = n.y - p.half;
+      const n = p.node.position, bottom = n.y - p.half, mass = p.mass || 1;
+      if (p.len == null) { p.len = p.half * 2; p.yaw = p.yaw || 0; p.rollA = 0; }
       p.vy -= 20 * dt;
       const q = { x: n.x + p.vx * dt, z: n.z + p.vz * dt };
-      // Hızlı eşya ince duvarı tek karede geçmesin (önceden duvarın arkasına, daire dışına düşebiliyordu)
-      if (world.lineBlocked(n.x, n.z, q.x, q.z)) { q.x = n.x; q.z = n.z; p.vx *= -0.2; p.vz *= -0.2; }
-      world.pushOut(q, p.r, bottom, p.half * 2, 0.02);
+      // Hızlı eşya ince duvarı tek karede geçmesin; duvara çarpınca geri seker
+      if (world.lineBlocked(n.x, n.z, q.x, q.z)) { q.x = n.x; q.z = n.z; p.vx *= -0.35; p.vz *= -0.35; }
+      const bx = q.x, bz = q.z;
+      if (world.pushOut(q, p.r, bottom, p.half * 2, 0.02)) { // mobilyaya çarptı: çarpma yönündeki hız söner
+        const ox = q.x - bx, oz = q.z - bz, ol = Math.hypot(ox, oz);
+        if (ol > 1e-5) { const vn = (p.vx * ox + p.vz * oz) / ol; if (vn < 0) { p.vx -= 1.4 * vn * ox / ol; p.vz -= 1.4 * vn * oz / ol; } }
+      }
       if (world.lineBlocked(n.x, n.z, q.x, q.z)) { q.x = n.x; q.z = n.z; }
       let ny = bottom + p.vy * dt;
-      const g = world.groundAt(q.x, q.z, p.r * 0.4, bottom, 0.02);
+      const g = world.groundAt(q.x, q.z, p.r * 0.4, bottom, 0.02), sp = Math.hypot(p.vx, p.vz);
       if (ny <= g) {
+        const vimp = -p.vy;
         if (!p.grounded) {
-          const fall = p.fallTop - g;
-          if (p.knocked || fall > 0.12) {
-            if (p.kind === 'cyl' && p.upright) { p.upright = false; p.half = p.lieHalf; p.node.rotation.set(0, Math.random() * Math.PI * 2, Math.PI / 2); }
-            else { p.node.rotation.x = 0; p.node.rotation.z = p.kind === 'cyl' ? Math.PI / 2 : 0; }
-          }
+          const fall = Math.max(p.fallTop - g, vimp * vimp / 40);
+          if (p.knocked || fall > 0.12 || (p.tumble && fall > 0.05)) tip(p);
+          else if (p.tumble) { p.tumble = false; orient(p); } // küçük basamak: dik kalır
           onLand(p, fall, g);
           p.knocked = false;
         }
-        ny = g; p.vy = 0; p.grounded = true;
-        const f = Math.exp(-4.5 * dt); p.vx *= f; p.vz *= f;
-        if (Math.hypot(p.vx, p.vz) < 0.03) { p.vx = p.vz = 0; p.sleep = true; }
+        const e = p.bounce != null ? p.bounce : 0.28;
+        if (vimp > 1.2 && e > 0) { // seker
+          p.vy = vimp * e; ny = g + 0.002; p.vx *= 0.82; p.vz *= 0.82; p.grounded = false; p.fallTop = g;
+        } else {
+          ny = g; p.vy = 0; p.grounded = true;
+          // Hızlı itilen dik silindir devrilir (masada ya da yerde)
+          if (p.kind === 'cyl' && p.upright && sp > 0.85 / Math.sqrt(mass)) { tip(p); p.vx *= 0.7; p.vz *= 0.7; onLand(p, 0.16, g); }
+          if (p.kind === 'ball') {
+            const f = Math.exp(-0.9 * dt) * Math.max(0, sp - 0.22 * dt) / (sp || 1); p.vx *= f; p.vz *= f; spinWorld(p, p.vx, p.vz, sp / p.r * dt);
+          } else if (lying(p) || p.kind === 'roll') {
+            // yalnızca eksenine dik yönde yuvarlanır; eksen yönündeki kayma çabuk söner
+            const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), v0 = p.vx * fx + p.vz * fz, vf = Math.sign(v0) * Math.max(0, Math.abs(v0) * Math.exp(-1.5 * dt) - 0.3 * dt);
+            const vs = (p.vx * fz - p.vz * fx) * Math.exp(-7 * dt);
+            p.vx = fx * vf + fz * vs; p.vz = fz * vf - fx * vs;
+            p.rollA += vf / (lying(p) ? p.lieHalf : p.half) * dt; orient(p);
+          } else { const f = Math.exp(-4.5 * dt); p.vx *= f; p.vz *= f; }
+          if (Math.hypot(p.vx, p.vz) < 0.03) { p.vx = p.vz = 0; p.sleep = true; }
+        }
       } else {
-        if (p.grounded) { p.fallTop = bottom; p.grounded = false; }
-        p.node.rotation.x += p.spin * dt;
+        if (p.grounded) { p.fallTop = bottom; p.grounded = false; if (p.kind !== 'ball' && p.kind !== 'roll' && !lying(p)) p.tumble = true; }
+        if (p.kind === 'ball') spinWorld(p, p.vx, p.vz, sp / p.r * dt);
+        else if (p.tumble || p.knocked) spinWorld(p, p.vx || 0.01, p.vz, (4 + Math.abs(p.spin || 5)) * dt * Math.min(1, sp + 0.3));
       }
       n.set(q.x, ny + p.half, q.z);
     }
+    // Eşyalar birbirine çarpar (yatay daireler, dikeyde üst üste geliyorsa)
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      if (a.sleep && b.sleep) continue;
+      const na = a.node.position, nb = b.node.position;
+      if (na.y - a.half > nb.y + b.half - 0.005 || nb.y - b.half > na.y + a.half - 0.005) continue;
+      const dx = nb.x - na.x, dz = nb.z - na.z, d = Math.hypot(dx, dz), min = colR(a) + colR(b);
+      if (d >= min || d < 1e-5) continue;
+      const nx = dx / d, nz = dz / d, ma = a.mass || 1, mb = b.mass || 1, ov = min - d;
+      const vrel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+      if (vrel > -0.05 && (a.sleep || b.sleep)) continue; // biri uyurken hafif temas: dokunma
+      na.x -= nx * ov * mb / (ma + mb); na.z -= nz * ov * mb / (ma + mb);
+      nb.x += nx * ov * ma / (ma + mb); nb.z += nz * ov * ma / (ma + mb);
+      if (vrel < 0) {
+        const jn = -(1.35) * vrel / (1 / ma + 1 / mb);
+        a.vx -= jn / ma * nx; a.vz -= jn / ma * nz; b.vx += jn / mb * nx; b.vz += jn / mb * nz;
+        a.sleep = b.sleep = false;
+        if (onHit && vrel < -0.5) onHit(a, b, -vrel);
+      }
+    }
   };
 
-  // Kedi yürürken eşyaya çarparsa iter
+  // Sarkaç: kedi ağacındaki ipli top. İki eksende küçük açılı salınım; vurulunca sallanır.
+  KG.Pendulum = class {
+    constructor(node, len) { this.node = node; this.len = len; this.ax = 0; this.az = 0; this.vx = 0; this.vz = 0; }
+    hit(dx, dz, power) { this.vx += dx * power / this.len; this.vz += dz * power / this.len; }
+    get ball() { const p = this.node.getAbsolutePosition(); return { x: p.x + Math.sin(this.ax) * this.len, y: p.y - this.len * Math.cos(this.ax) * Math.cos(this.az), z: p.z + Math.sin(this.az) * this.len }; }
+    update(dt) {
+      const w2 = 20 / this.len;
+      this.vx += (-w2 * Math.sin(this.ax) - 0.9 * this.vx) * dt; this.vz += (-w2 * Math.sin(this.az) - 0.9 * this.vz) * dt;
+      this.ax = clamp(this.ax + this.vx * dt, -1.3, 1.3); this.az = clamp(this.az + this.vz * dt, -1.3, 1.3);
+      this.node.rotation.z = this.ax; this.node.rotation.x = -this.az; // +x'e açı: z ekseni etrafında; +z'ye: x etrafında
+    }
+  };
+
+  // Kedi yürürken eşyaya çarparsa iter (ağır eşya daha az gider)
   KG.catPush = function (cat, list) {
     for (const p of list) {
       const n = p.node.position, pb = n.y - p.half, pt = n.y + p.half;
@@ -298,7 +377,7 @@
         const nx = dx / d, nz = dz / d;
         n.x = cat.pos.x + nx * min; n.z = cat.pos.z + nz * min;
         if (p.pullT > 0) { p.vx = p.vz = 0; continue; } // patiyle çekilen eşyayı geri itme, önünde dursun
-        const sp = Math.max(0.5, cat.vx * nx + cat.vz * nz);
+        const sp = Math.max(0.5, cat.vx * nx + cat.vz * nz) / Math.sqrt(p.mass || 1);
         p.vx = nx * sp * 1.1; p.vz = nz * sp * 1.1; p.sleep = false;
       }
     }
@@ -348,7 +427,7 @@
       }
       if (!dir) dir = [-ox, -oz];
     }
-    const sp = pull ? 1.3 : 3.0;
+    const sp = (pull ? 1.3 : 3.0) / Math.sqrt(best.mass || 1); // ağır eşya (su bidonu) az gider ama devrilir
     best.vx = dir[0] * sp; best.vz = dir[1] * sp; best.vy = pull ? 0.4 : 1.2; best.pulled = pull;
     best.pullT = pull ? 0.8 : 0;
     best.spin = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 5);

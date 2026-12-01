@@ -420,8 +420,12 @@
     cyl('ctPost2', 2.72, 0.05, 1.85, 0.1, 0.78, M.sisal);
     box('ctMid', 2.54, 0.83, 1.68, 2.9, 0.87, 2.0, M.plush, { collide: true });
     box('ctTopP', 2.76, 1.36, 1.88, 3.12, 1.4, 2.24, M.plush, { collide: true });
-    cyl('ctString', 2.8, 1.12, 1.95, 0.006, 0.24, M.black);
-    ell('ctBall', 2.8, 1.1, 1.95, 0.06, 0.06, 0.06, M.pink);
+    // İpli top: sallanır (main.js'te KG.Pendulum). Hareketli olduğu için birleştirilen statik parçalara girmez.
+    const toyPivot = new BABYLON.TransformNode('ctToy', scene); toyPivot.position.set(2.8, 1.36, 1.95);
+    const tStr = BABYLON.MeshBuilder.CreateCylinder('ctString', { diameter: 0.006, height: 0.24, tessellation: 6 }, scene);
+    tStr.parent = toyPivot; tStr.position.y = -0.12; tStr.material = M.black; tStr.isPickable = false;
+    const tBall = BABYLON.MeshBuilder.CreateSphere('ctBall', { diameter: 0.06, segments: 10 }, scene);
+    tBall.parent = toyPivot; tBall.position.y = -0.26; tBall.material = M.pink; tBall.isPickable = false;
 
     // Katlanır sandalyeler + pembe minder + kedi kutusu
     box('chairSeat', 3.0, 0.42, 1.25, 3.38, 0.45, 1.75, M.sbGrey);
@@ -542,6 +546,7 @@
         name, kind, node, meshes, r: dims.r, half, lieHalf: dims.lie != null ? dims.lie : dims.r,
         vx: 0, vy: 0, vz: 0, grounded: true, sleep: true, upright: kind === 'cyl', counted: false,
         spin: 0, knocked: false, fallTop: y0, clink: !!dims.clink, homeY: y0,
+        mass: dims.mass || 1, bounce: dims.bounce, noTask: !!dims.noTask,
         task: dims.task || 'Yere düşür: ' + name, msg: dims.msg || `Tak! ${name} yerde.`, floorItem: y0 < 0.01
       });
     }
@@ -570,15 +575,19 @@
     // Mutfak ve giriş (2. foto)
     pushable('Zeytinyağı', 'cyl', -4.36, 0.92, -3.03, { r: 0.035, h: 0.24, clink: true }, () => [
       C('oilBody', 0.065, 0.18, -0.03, M.oil), C('oilNeck', 0.025, 0.05, 0.085, M.oil, { db: 0.06 }), C('oilCap', 0.028, 0.02, 0.11, M.black)]);
-    pushable('Portakal', 'cyl', -4.12, 0.92, -2.18, { r: 0.037, h: 0.074, lie: 0.037 }, () => [Sp('orangeP', 0.074, 0, 0, 0, M.orange)]);
+    pushable('Portakal', 'ball', -4.12, 0.92, -2.18, { r: 0.037, h: 0.074, bounce: 0.35 }, () => [Sp('orangeP', 0.074, 0, 0, 0, M.orange), Sp('orangeStem', 0.012, 0, 0.036, 0, M.plant)]);
     pushable('Su bardağı', 'cyl', -4.2, 0.92, -1.98, { r: 0.035, h: 0.1, clink: true }, () => [C('tumbler', 0.07, 0.1, 0, M.glassCl, { db: 0.06 })]);
     pushable('Şarap kadehi', 'cyl', -4.2, 0.92, -1.3, { r: 0.04, h: 0.2, clink: true }, () => [
       C('wgFoot', 0.065, 0.006, -0.097, M.glassCl), C('wgStem', 0.008, 0.09, -0.05, M.glassCl), C('wgBowl', 0.08, 0.1, 0.05, M.glassCl, { db: 0.05 })]);
     pushable('Kırmızı matara', 'cyl', 0.3, 0, -3.3, { r: 0.04, h: 0.26, clink: true, task: 'Devir: Kırmızı matara', msg: 'Tangır! Matara devrildi.' }, () => [
       C('rbBody', 0.08, 0.2, -0.03, M.redBottle), C('rbNeck', 0.04, 0.04, 0.09, M.redBottle, { db: 0.075 }), C('rbCap', 0.042, 0.025, 0.12, M.steel)]);
-    pushable('Su bidonu', 'cyl', -3.72, 0, -0.62, { r: 0.09, h: 0.34, task: 'Devir: Su bidonu', msg: 'Güm! Su bidonu devrildi.' }, () => [
+    pushable('Su bidonu', 'cyl', -3.72, 0, -0.62, { r: 0.09, h: 0.34, mass: 4, bounce: 0.1, task: 'Devir: Su bidonu', msg: 'Güm! Su bidonu devrildi.' }, () => [
       C('jugBody', 0.18, 0.27, -0.035, M.bottle), C('jugLabel', 0.182, 0.07, -0.05, M.blueCap), C('jugNeck', 0.05, 0.05, 0.12, M.bottle, { db: 0.12 }),
       C('jugCap', 0.055, 0.025, 0.155, M.orange)]);
+
+    // Oyun topu: yerde, vurunca yuvarlanır ve seker (görev değil, oyuncak)
+    pushable('Oyun topu', 'ball', 2.45, 0, 0.1, { r: 0.035, h: 0.07, bounce: 0.6, noTask: true }, () => [
+      Sp('toyBall', 0.07, 0, 0, 0, M.pink), Sp('toyDot', 0.022, 0.027, 0.012, 0, M.blueCap), Sp('toyDot', 0.022, -0.02, -0.018, 0.016, M.blueCap), Sp('toyDot', 0.022, 0, 0.014, -0.028, M.blueCap)]);
 
     // ---------- Statik parçaları malzemeye göre birleştir (daha az çizim çağrısı) ----------
     const groups = new Map();
@@ -596,6 +605,6 @@
       merged.push({ mesh, cast: list[0].cast });
     });
 
-    return { boxes: dbgBoxes, statics: merged, pushables, fountain: { x: -2.65, z: 0.55 }, sky, mirror: { mesh: mirror, mat: M.mirror, z: -3.466, x0: -2.76, x1: -1.34 } };
+    return { boxes: dbgBoxes, mats: M, toy: { pivot: toyPivot, len: 0.26, meshes: [tStr, tBall] }, statics: merged, pushables, fountain: { x: -2.65, z: 0.55 }, sky, mirror: { mesh: mirror, mat: M.mirror, z: -3.466, x0: -2.76, x1: -1.34 } };
   };
 })();

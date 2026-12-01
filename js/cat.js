@@ -325,7 +325,7 @@
     // ---------- Canlandırma ----------
     let phase = 0, t = 0, walkW = 0, sit = 0, lie = 0, air = 0, dk = 0, turn = 0, lastYaw = null;
     let blinkT = 2 + Math.random() * 3, blink = 0, lidNow = 1, earT = 3;
-    let strW = 0, rollW = 0;
+    let strW = 0, rollW = 0, fallW = 0, bodyPitch = 0, tyS = 0, tyV = 0, tpS = 0, tpV = 0;
     let lickW = 0, lookW = 0, lookYaw = 0, lookPitch = 0, breathP = 0, pup = 0.25, pupI = -1;
     const legF = n => ({ up: J['up' + n].node, fore: J['fore' + n].node, paw: J['paw' + n].node, jf: J['fore' + n], jp: J['paw' + n] });
     const legH = n => ({ thigh: J['thigh' + n].node, shin: J['shin' + n].node, meta: J['meta' + n].node, toes: J['toes' + n].node });
@@ -410,7 +410,11 @@
       // Otururken omurga kamburlaşıp kısalır, ön bacaklar tam gerilir: sırt dikleşir
       const sq = 1 - 0.12 * wSit, legLen = 1 + 0.12 * wSit;
       J.sp1.node.position.z = J.sp1.lz * sq; J.sp2.node.position.z = J.sp2.lz * sq;
-      aH = lerp(aH, -0.1, air); a1 = lerp(a1, 0.04, air); a2 = lerp(a2, 0.05, air); hipY = lerp(hipY, 0.215, air);
+      // Zıplama: çıkarken gövde yukarı bakar ve uzanır, inerken öne eğilir, ön patiler yere uzanır
+      const vy = st.vy || 0, vh = st.vh || 0;
+      fallW += ((vy < -0.3 ? 1 : 0) - fallW) * k(7);
+      bodyPitch += (KG.clamp(-Math.atan2(vy, Math.max(vh, 1.2)), -0.75, 0.75) * air - bodyPitch) * k(9);
+      aH = lerp(aH, -0.05, air) + bodyPitch; a1 = lerp(a1, lerp(0.1, -0.12, fallW), air); a2 = lerp(a2, lerp(0.08, -0.1, fallW), air); hipY = lerp(hipY, 0.215, air);
       const A1 = aH + a1, A2 = A1 + a2;
       const p1 = rot(J.sp1.ly, J.sp1.lz * sq, aH), P1y = hipY + p1[0], P1z = hipZ + p1[1];
       const p2 = rot(J.sp2.ly, J.sp2.lz * sq, A1), P2y = P1y + p2[0], P2z = P1z + p2[1];
@@ -428,7 +432,7 @@
       const front = (f, isSwat) => {
         let y = wStand * f[1] * walkW, z = wStand * (0.147 + f[0] * walkW) + wSit * Sz + wLie * (Sz + 0.045);
         z = lerp(z, Sz + 0.13, strW);
-        y = lerp(y, Sy - 0.105, air); z = lerp(z, Sz + 0.12, air);
+        y = lerp(y, Sy - lerp(0.075, 0.16, fallW), air); z = lerp(z, Sz + lerp(0.14, 0.07, fallW), air);
         if (isSwat) {
           y = lerp(y, Sy - 0.035 + 0.008 * Math.sin(t * 9), lick); z = lerp(z, Sz + 0.075, lick);
           y = lerp(y, 0.12 + 0.05 * sw, sw); z = lerp(z, Sz + 0.13, sw);
@@ -437,8 +441,8 @@
       };
       const hind = f => {
         let y = wStand * f[1] * walkW, z = wStand * (-0.14 + f[0] * walkW) + wSit * (Hz + 0.085) + wLie * (Hz + 0.075);
-        y = lerp(y, Hy - 0.08, air); z = lerp(z, Hz - 0.16, air);
-        const m = lerp((wSit + wLie) * -1.16 + wStand * f[2] * walkW * 0.25, 0.5, air);
+        y = lerp(y, Hy - lerp(0.07, 0.12, fallW), air); z = lerp(z, Hz - lerp(0.18, 0.02, fallW), air);
+        const m = lerp((wSit + wLie) * -1.16 + wStand * f[2] * walkW * 0.25, lerp(0.6, -0.1, fallW), air);
         return [y, z, m, wStand * f[2] * walkW * 0.6 + air * 0.5];
       };
       const tFL = front(fFL), tFR = front(fFR, true), tHL = hind(fHL), tHR = hind(fHR);
@@ -485,12 +489,16 @@
       ears[0].rotation.x = -0.12 - 0.12 * mw; ears[1].rotation.x = -0.12 - 0.12 * mw - tw;
 
       // Kuyruk: yürürken havada, otururken gövdenin yanına kıvrılır
+      // Kuyruk yay gibi: dönüşlerde ve zıplamada gövdenin gerisinde kalır, sonra salınarak yetişir
+      const sdt = Math.min(dt, 0.033);
+      tyV += ((KG.clamp(-turn * 0.16, -0.7, 0.7) - tyS) * 60 - tyV * 7) * sdt; tyS += tyV * sdt;
+      tpV += ((KG.clamp(vy * 0.1, -0.5, 0.5) - tpS) * 70 - tpV * 8) * sdt; tpS += tpV * sdt;
       for (let i = 0; i < NT; i++) {
         const nd = tail[i], f = i / (NT - 1);
         nd.rotation.x = i === 0
           ? lerp(lerp(0.3, 1.0, walkW * (1 - 0.5 * run)), 0.25, air) * wStand + 0.1 * wSit - 0.2 * wLie + 0.55 * strW - 0.1 * rollW
-          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * down;
-        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * down + Math.sin(t * 2.6 - i * 0.5) * 0.2 * rollW - turn * 0.02 * walkW;
+          : lerp(lerp(-0.1, f < 0.6 ? 0.02 : -0.3, walkW), 0.03, air) * wStand + 0.02 * down - tpS * (0.1 + 0.25 * f);
+        nd.rotation.y = Math.sin(t * 2.1 - i * 0.6) * 0.14 * wStand * (1 - 0.5 * walkW) + (i > 0 ? 0.36 : 0.2) * down + Math.sin(t * 2.6 - i * 0.5) * 0.2 * rollW + tyS * (0.08 + 0.3 * f);
       }
       const L = st.land || 0;
       root.scaling.set(1 + 0.08 * L, 1 - 0.18 * L, 1 + 0.08 * L);

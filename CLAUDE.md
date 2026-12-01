@@ -52,6 +52,8 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
   - `cam:true` kamerayı durdurur (duvarlar ve büyük mobilyalar).
 - Kedi ölçüleri: yarıçap 0.15, boy 0.3, adım 0.12. Kedinin altından geçebileceği şeyler en az 0.3 yüksekte olmalı.
 - Akıllı zıplama yalnızca en az 0.16 m genişliğindeki ve üstünde 0.3 m boşluk olan yüzeylere hedef verir.
+- Eşya fiziği (`KG.updatePushables`): dik / havada (takla) / yatık durumları. Yatık silindirler, rulo ve toplar (`kind: 'ball'`) yuvarlanır; eşyalar birbirine çarpar; yere düşünce seker (`bounce`); hızlı itilen dik silindir devrilir; `mass` ağır eşyayı yavaşlatır. Dönüşler quaternion ile (`orient`), `node.rotation` kullanma. `noTask: true` eşya görev listesine girmez (oyun topu).
+- `KG.Pendulum`: kedi ağacındaki ipli top (`apt.toy`), Sele değince ya da pati atınca sallanır.
 - Pati (`KG.catSwat`): itme yolu duvar/eşya ile kapalıysa yakın açıları dener; hepsi kapalıysa eşyayı kediye doğru çeker (`pullT` süresince `catPush` onu geri itmez). Eşyalar dar boşluklara (ör. kahve makinesi ile duvar arası) sıkışıp görevi kilitlemesin diye.
 - Eşyalar duvar çizgisini tek karede geçemez (`updatePushables` içinde `lineBlocked` kontrolü). Yeni eşya koyarken duvara ~5 cm'den yakın koyma.
 - Sele'nin kürkü tam siyah değil (#1a1615 + teller), hafif parlak ve kenarlarda fresnel parıltılı: tam siyah koyu zeminde düz siluete döner.
@@ -60,6 +62,11 @@ kendi dairesinin fotoğraflarından modellenen bir binada geçiyor. Hedef: PC ta
 - Karakterleri ayrı kürelerden kurma ("balon hayvan" görünümü, kullanıcı beğenmedi); meshkit ile tek parça kur.
 - Tarayıcı paneli gizliyken kare hızı 3-4 fps ölçülür (arka plan kısıtlaması); bu oyunun hızı değildir.
 - Kürke çizgili/desenli doku verirsen kürelerin kutuplarında "hedef tahtası" deseni çıkar.
+
+## Görsellik
+- Yansıma: `main.js` içinde odanın ortasından bir kez çekilen kutu izdüşümlü küp harita (`ReflectionProbe`); parke, mutfak, inox, TV, sehpa malzemelerine fresnel ile bağlanır. Malzeme başına şiddet ve bulanıklık (`roughness`) listede. Yeni oda eklenince prob konumu/kutu boyutu gözden geçirilmeli.
+- Yüksek kalite, PC: köşe gölgesi (SSAO2, önce o sonra `DefaultRenderingPipeline`), yumuşayan güneş gölgesi (contact hardening), MSAA 4x. Telefon: bunlar yok, yalnızca gölge + bloom + FXAA.
+- Sele'nin zıplama pozu `st.vy`/`st.vh` ile (çıkış/iniş); kuyruk yay modeli (`tyS`, `tpS`).
 
 ## Mobil kuralları
 - Varsayılan her cihazda "Yüksek" (kullanıcı isteği). Seçim `localStorage` `kg.quality` içinde saklanır.
